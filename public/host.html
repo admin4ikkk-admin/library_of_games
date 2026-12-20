@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <title>Гучні Перегони — Ведучий</title>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      min-height: 100vh;
+      color: #fff;
+      background: linear-gradient(-45deg, #020024, #090979, #003566, #001d3d);
+      background-size: 400% 400%;
+      animation: bgFlow 14s ease infinite;
+      overflow: hidden;
+      position: relative;
+    }
+    @keyframes bgFlow {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    .floating-bg { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
+    .float-item {
+      position: absolute; bottom: -60px; font-size: 2rem; opacity: 0.14;
+      animation: floatUp linear infinite; filter: drop-shadow(0 0 8px rgba(0, 243, 255, 0.5));
+    }
+    @keyframes floatUp {
+      0% { transform: translateY(0) rotate(0deg) scale(0.9); opacity: 0; }
+      15% { opacity: 0.16; }
+      85% { opacity: 0.16; }
+      100% { transform: translateY(-115vh) rotate(360deg) scale(1.1); opacity: 0; }
+    }
+
+    .fullscreen-btn {
+      position: fixed; top: 16px; right: 18px; z-index: 100;
+      padding: 8px 14px; border-radius: 10px;
+      border: 1px solid rgba(0, 243, 255, 0.4);
+      background: rgba(8, 18, 42, 0.7); color: #00f3ff;
+      font-weight: 700; cursor: pointer; backdrop-filter: blur(8px);
+    }
+    .fullscreen-btn:hover { background: rgba(0, 243, 255, 0.18); }
+
+    .screen {
+      display: none; height: 100vh; padding: 18px 28px;
+      flex-direction: column; align-items: center; justify-content: center;
+      overflow: hidden; position: relative; z-index: 2;
+    }
+    .screen.active { display: flex; }
+
+    .card {
+      background: rgba(8, 18, 42, 0.8);
+      border: 1px solid rgba(0, 243, 255, 0.35);
+      box-shadow: 0 0 30px rgba(0, 243, 255, 0.18);
+      border-radius: 24px; padding: 26px; backdrop-filter: blur(12px);
+    }
+
+    /* Стартовий екран */
+    .hero-title {
+      font-size: 4.8rem; font-weight: 900; letter-spacing: 5px; text-align: center;
+      background: linear-gradient(90deg, #fff, #00f3ff, #fff);
+      background-size: 200% auto;
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 0 24px rgba(0, 243, 255, 0.75));
+      animation: titleShine 5s linear infinite; margin-bottom: 14px;
+    }
+    @keyframes titleShine { to { background-position: 200% center; } }
+    .hero-author {
+      font-size: 0.95rem; font-weight: 600; color: #ffd166;
+      letter-spacing: 1.8px; text-transform: uppercase;
+      padding: 7px 20px; border-radius: 999px;
+      background: rgba(255, 209, 102, 0.1);
+      border: 1px solid rgba(255, 209, 102, 0.35); margin-bottom: 34px;
+    }
+    .hero-buttons { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 320px; }
+    .pulse-play { animation: pulseGlow 2.2s ease-in-out infinite; }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 20px rgba(0, 243, 255, 0.5); transform: scale(1); }
+      50% { box-shadow: 0 0 36px rgba(0, 243, 255, 0.9); transform: scale(1.03); }
+    }
+
+    .auth-input {
+      width: 100%; padding: 14px 16px; margin: 12px 0; border-radius: 12px;
+      border: 1px solid rgba(0, 243, 255, 0.45); background: rgba(255,255,255,0.08);
+      color: #fff; font-size: 1.05rem; text-align: center; outline: none;
+    }
+    .error-text { color: #ff5c8a; margin-top: 10px; font-weight: 600; min-height: 20px; }
+
+    /* Лобі */
+    .back-home-btn {
+      position: fixed; top: 16px; left: 18px; z-index: 100;
+      padding: 8px 14px; border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      background: rgba(8, 18, 42, 0.7); color: #fff;
+      font-weight: 700; cursor: pointer; backdrop-filter: blur(8px);
+      display: none;
+    }
+    #lobbyScreen.active .back-home-btn { display: block; }
+
+    .lobby-wrap {
+      display: grid; grid-template-columns: 330px 1fr; gap: 24px;
+      width: 100%; max-width: 1200px; align-items: start;
+    }
+    .title {
+      font-size: 2.5rem; font-weight: 900; letter-spacing: 3px;
+      text-align: center; margin-bottom: 16px; text-shadow: 0 0 20px rgba(0, 243, 255, 0.9);
+    }
+    #qrcode { background: #fff; padding: 12px; border-radius: 16px; display: inline-block; margin: 10px 0; }
+    .code {
+      font-size: 3.1rem; font-weight: 900; color: #00f3ff;
+      letter-spacing: 10px; text-shadow: 0 0 20px rgba(0, 243, 255, 0.8);
+    }
+    .duration-pills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0 12px; }
+    .dur-btn {
+      padding: 10px 4px; border-radius: 10px;
+      border: 1px solid rgba(0, 243, 255, 0.35); background: rgba(255, 255, 255, 0.06);
+      color: #fff; font-weight: 700; font-size: 0.95rem; cursor: pointer;
+    }
+    .dur-btn.active {
+      background: #00f3ff; color: #020024; border-color: #00f3ff;
+      box-shadow: 0 0 12px rgba(0, 243, 255, 0.7);
+    }
+    .btn {
+      width: 100%; padding: 14px 20px; border: none; border-radius: 14px;
+      font-size: 1.08rem; font-weight: 800; cursor: pointer; transition: transform 0.12s;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary {
+      background: linear-gradient(90deg, #00f3ff, #00b4d8); color: #020024;
+      box-shadow: 0 0 20px rgba(0, 243, 255, 0.55);
+    }
+    .btn-pink {
+      background: linear-gradient(90deg, #ff007f, #ff5c8a); color: #fff;
+      box-shadow: 0 0 20px rgba(255, 0, 127, 0.45);
+    }
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.1); color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+    }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+
+    .players-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 10px; margin-top: 14px; align-content: start;
+      max-height: calc(100vh - 200px); overflow-y: auto;
+    }
+    .player-chip {
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(0,243,255,0.4);
+      border-radius: 12px; padding: 10px 12px; font-weight: 700; font-size: 0.95rem;
+    }
+    .mini-bar-wrap { height: 8px; background: rgba(255,255,255,0.12); border-radius: 999px; overflow: hidden; margin-top: 8px; }
+    .mini-bar { height: 100%; width: 0%; border-radius: 999px; transition: width 0.14s ease-out; }
+
+    /* Відлік */
+    .countdown-num {
+      font-size: 14rem; font-weight: 900; color: #00f3ff;
+      text-shadow: 0 0 50px rgba(0, 243, 255, 0.9); animation: pop 0.9s ease;
+    }
+    @keyframes pop {
+      0% { transform: scale(0.4); opacity: 0; }
+      50% { transform: scale(1.1); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    /* Трек гонки */
+    .race-header { width: 100%; max-width: 1280px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .race-callout { font-size: 2.2rem; text-shadow: 0 0 18px #00f3ff; animation: calloutPulse 1.2s ease-in-out infinite alternate; }
+    @keyframes calloutPulse {
+      from { transform: scale(1); opacity: 0.9; }
+      to { transform: scale(1.04); opacity: 1; text-shadow: 0 0 28px #ff007f; }
+    }
+    .round-badge {
+      font-size: 1rem; font-weight: 800; color: #ffd166;
+      letter-spacing: 1px; text-transform: uppercase;
+    }
+    .timer-box {
+      font-size: 2.5rem; font-weight: 900; color: #ffe600;
+      text-shadow: 0 0 18px rgba(255, 230, 0, 0.7);
+      background: rgba(0,0,0,0.35); padding: 6px 20px; border-radius: 14px;
+      border: 1px solid rgba(255, 230, 0, 0.5);
+    }
+    .track {
+      width: 100%; max-width: 1280px; max-height: calc(100vh - 140px); overflow-y: auto;
+      background: rgba(8, 18, 42, 0.82); border: 1px solid rgba(0, 243, 255, 0.35);
+      border-radius: 22px; padding: 18px 24px 18px 18px; position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+    #lanesContainer {
+        display: flex;
+        flex-direction: column;
+    }
+    .finish-line {
+      position: absolute; top: 12px; bottom: 12px; right: 54px; width: 10px;
+      background: repeating-linear-gradient(0deg, #fff 0px, #fff 12px, #020024 12px, #020024 24px);
+      opacity: 0.75; border-radius: 4px; z-index: 1;
+    }
+    .lane { display: flex; align-items: center; gap: 12px; margin: 10px 0; position: relative; z-index: 2; }
+    .lane-name { width: 165px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .lane-road { flex: 1; height: 34px; background: rgba(255,255,255,0.07); border-radius: 999px; overflow: hidden; margin-right: 40px; }
+    .lane-fill {
+      height: 100%; width: 0%; border-radius: 999px; transition: width 0.16s ease-out;
+      display: flex; align-items: center; justify-content: flex-end; padding-right: 10px; font-size: 1.3rem;
+      position: relative; overflow: hidden;
+    }
+    .lane-fill::after {
+      content: ""; position: absolute; inset: 0;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.35), transparent);
+      transform: translateX(-100%); animation: speedShine 1.4s linear infinite;
+    }
+    @keyframes speedShine { 100% { transform: translateX(100%); } }
+    .lane-pct { width: 52px; text-align: right; font-weight: 800; color: #00f3ff; }
+
+    /* П'єдестал (як у Kahoot) */
+    .victory-rays {
+      position: fixed; top: 50%; left: 50%; width: 140vmax; height: 140vmax;
+      transform: translate(-50%, -50%);
+      background: repeating-conic-gradient(from 0deg, rgba(255, 230, 0, 0.08) 0deg 12deg, transparent 12deg 24deg);
+      animation: spinRays 22s linear infinite; pointer-events: none; z-index: 0; display: none;
+    }
+    #finishScreen.active .victory-rays { display: block; }
+    @keyframes spinRays { to { transform: translate(-50%, -50%) rotate(360deg); } }
+
+    .podium {
+      display: flex; align-items: flex-end; justify-content: center; gap: 18px;
+      margin: 26px 0 32px; position: relative; z-index: 2; width: 100%; max-width: 760px;
+    }
+    .podium-step {
+      display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+      border-radius: 20px 20px 10px 10px; padding: 16px 14px; text-align: center;
+      backdrop-filter: blur(8px);
+      animation: riseUp 0.7s ease-out both;
+    }
+    @keyframes riseUp {
+      from { transform: translateY(40px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .podium-1 {
+      width: 240px; height: 240px;
+      background: linear-gradient(180deg, rgba(255, 215, 0, 0.35), rgba(255, 215, 0, 0.1));
+      border: 2px solid #ffd700; box-shadow: 0 0 35px rgba(255, 215, 0, 0.45);
+      order: 2;
+    }
+    .podium-2 {
+      width: 200px; height: 185px;
+      background: linear-gradient(180deg, rgba(192, 192, 192, 0.22), rgba(192, 192, 192, 0.06));
+      border: 2px solid rgba(203, 213, 225, 0.7);
+      opacity: 0.85; order: 1; animation-delay: 0.12s;
+    }
+    .podium-3 {
+      width: 200px; height: 150px;
+      background: linear-gradient(180deg, rgba(205, 127, 50, 0.22), rgba(205, 127, 50, 0.06));
+      border: 2px solid rgba(217, 119, 6, 0.65);
+      opacity: 0.78; order: 3; animation-delay: 0.24s;
+    }
+    .p-medal { font-size: 2.2rem; margin-bottom: 6px; }
+    .p-name { font-size: 1.35rem; font-weight: 900; word-break: break-word; }
+    .podium-1 .p-name { font-size: 1.7rem; color: #ffe600; text-shadow: 0 0 18px rgba(255,230,0,0.8); }
+    .p-pct { font-size: 1rem; font-weight: 700; opacity: 0.85; margin-top: 6px; }
+
+    .finish-actions { display: flex; gap: 14px; width: 100%; max-width: 560px; position: relative; z-index: 2; }
+  </style>
+</head>
+<body>
+
+  <div id="floatingBg" class="floating-bg"></div>
+  <button id="fullscreenBtn" class="fullscreen-btn">⛶ На весь екран</button>
+
+  <!-- 0. ПАРОЛЬ -->
+  <div id="authScreen" class="screen active">
+    <div class="card" style="width:100%; max-width:380px; text-align:center;">
+      <h2 style="text-shadow:0 0 12px #00f3ff; margin-bottom:8px;">🔒 Вхід для ведучого</h2>
+      <p style="opacity:0.75; font-size:0.9rem;">Введи пароль доступу</p>
+      <input id="authPassword" type="password" class="auth-input" placeholder="Пароль..." />
+      <button id="authBtn" class="btn btn-primary">Увійти</button>
+      <div id="authError" class="error-text"></div>
+    </div>
+  </div>
+
+  <!-- 1. СТАРТОВИЙ ЕКРАН -->
+  <div id="welcomeScreen" class="screen">
+    <div class="hero-title">ГУЧНІ ПЕРЕГОНИ</div>
+    <div class="hero-author">Авторський інтерактив • Володимир Наконечний</div>
+    <div class="hero-buttons">
+      <button id="createLobbyBtn" class="btn btn-primary pulse-play" style="font-size:1.25rem; padding:18px; letter-spacing:1.5px;">
+        ГРАТИ ТУРНІР
+      </button>
+      <button id="teamModeBtn" class="btn btn-ghost" style="padding:14px; opacity:0.8;">
+        КОМАНДНИЙ ТУРНІР (скоро)
+      </button>
+    </div>
+    <div id="teamNotice" class="error-text" style="color:#ffd166; margin-top:14px;"></div>
+  </div>
+
+  <!-- 2. ЛОБІ -->
+  <div id="lobbyScreen" class="screen">
+    <button id="backHomeBtn" class="back-home-btn">← На головну</button>
+    <div class="title">ГУЧНІ ПЕРЕГОНИ</div>
+    <div class="lobby-wrap">
+      <div class="card" style="text-align:center;">
+        <p style="opacity:0.85; font-weight:600;">Скануй QR, щоб зайти:</p>
+        <div id="qrcode"></div>
+        <p style="opacity:0.8; margin-top:4px;">Або вводь код кімнати:</p>
+        <div id="roomCode" class="code">----</div>
+        <div class="duration-pills">
+          <button class="dur-btn active" data-sec="60">60с</button>
+          <button class="dur-btn" data-sec="90">90с</button>
+          <button class="dur-btn" data-sec="120">120с</button>
+        </div>
+        <button id="startBtn" class="btn btn-primary" disabled>ПОЧАТИ ТУРНІР</button>
+      </div>
+
+      <div class="card">
+        <h2>Гравці в лобі (<span id="count">0</span>)</h2>
+        <div id="playersGrid" class="players-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. ВІДЛІК -->
+  <div id="countdownScreen" class="screen">
+    <div id="countdownNum" class="countdown-num">3</div>
+  </div>
+
+  <!-- 4. ГОНКА -->
+  <div id="raceScreen" class="screen">
+    <div class="race-header">
+      <div>
+        <div id="roundBadge" class="round-badge">РАУНД 1 • ВІДБІРКОВИЙ</div>
+        <h1 class="race-callout">КРИЧИ В ТЕЛЕФОН! 🎤</h1>
+      </div>
+      <div id="timerBox" class="timer-box">1:00</div>
+    </div>
+    <div class="track">
+      <div class="finish-line"></div>
+      <div id="lanesContainer"></div>
+    </div>
+  </div>
+
+  <!-- 5. ФІНІШ (П'ЄДЕСТАЛ) -->
+  <div id="finishScreen" class="screen">
+    <div class="victory-rays"></div>
+    <div id="finishSubtitle" style="font-size:1.8rem; font-weight:800; position:relative; z-index:2; text-shadow:0 0 15px rgba(255,230,0,0.6);">
+      🏆 ПІДСУМКИ РАУНДУ 🏆
+    </div>
+    <div id="podium" class="podium"></div>
+    <div class="finish-actions">
+      <button id="nextRoundBtn" class="btn btn-pink">Наступний заїзд (ТОП-20)</button>
+      <button id="backLobbyBtn" class="btn btn-ghost">У лобі</button>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    (function initFloatingIcons() {
+      const icons = ['🎤', '🏎️', '🔥', '⚡', '🎵', '🚀', '%', '🏆', '🔊', '🏁'];
+      const bg = document.getElementById('floatingBg');
+      for (let i = 0; i < 18; i++) {
+        const el = document.createElement('div');
+        el.className = 'float-item';
+        el.textContent = icons[i % icons.length];
+        el.style.left = Math.random() * 96 + '%';
+        el.style.fontSize = (1.4 + Math.random() * 1.8) + 'rem';
+        el.style.animationDuration = (14 + Math.random() * 16) + 's';
+        el.style.animationDelay = (-Math.random() * 20) + 's';
+        bg.appendChild(el);
+      }
+    })();
+
+    const socket = io();
+    let currentPlayers = [];
+    let selectedDuration = 60;
+
+    function showScreen(id) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+    }
+
+    function formatTime(sec) {
+      const s = Math.max(0, sec);
+      return `${Math.floor(s / 60)}:${s % 60 < 10 ? '0' : ''}${s % 60}`;
+    }
+
+    document.getElementById('fullscreenBtn').onclick = () => {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+      else document.exitFullscreen().catch(() => {});
+    };
+
+    function submitPassword() {
+      socket.emit('host:auth', document.getElementById('authPassword').value);
+    }
+    document.getElementById('authBtn').onclick = submitPassword;
+    document.getElementById('authPassword').onkeydown = (e) => { if (e.key === 'Enter') submitPassword(); };
+
+    socket.on('host:authSuccess', () => {
+      document.getElementById('authError').textContent = '';
+      showScreen('welcomeScreen');
+    });
+    socket.on('host:authError', ({ message }) => {
+      document.getElementById('authError').textContent = message;
+    });
+
+    document.getElementById('createLobbyBtn').onclick = () => {
+      document.getElementById('teamNotice').textContent = '';
+      socket.emit('host:createRoom');
+    };
+
+    document.getElementById('teamModeBtn').onclick = () => {
+      document.getElementById('teamNotice').textContent = 'Командний турнір у розробці — скоро буде!';
+    };
+
+    document.getElementById('backHomeBtn').onclick = () => {
+      showScreen('welcomeScreen');
+    };
+
+    socket.on('host:roomCreated', ({ roomCode }) => {
+      document.getElementById('roomCode').textContent = roomCode;
+      const qrEl = document.getElementById('qrcode');
+      qrEl.innerHTML = '';
+      new QRCode(qrEl, { text: `${window.location.origin}/player.html`, width: 180, height: 180 });
+      showScreen('lobbyScreen');
+    });
+
+    document.querySelectorAll('.dur-btn').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('.dur-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        selectedDuration = Number(btn.dataset.sec);
+      };
+    });
+
+    function renderLobbyPlayers() {
+      document.getElementById('count').textContent = currentPlayers.length;
+      document.getElementById('startBtn').disabled = currentPlayers.length === 0;
+      document.getElementById('playersGrid').innerHTML = currentPlayers.map(p => `
+        <div class="player-chip" style="border-color:${p.color}; box-shadow:0 0 12px ${p.color}33">
+          <div style="display:flex; justify-content:space-between;">
+            <span>${p.icon} ${p.name}</span>
+            <span id="lv-${p.id}">0%</span>
+          </div>
+          <div class="mini-bar-wrap">
+            <div class="mini-bar" id="lb-${p.id}" style="background:${p.color}"></div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderLanes(players) {
+      document.getElementById('lanesContainer').innerHTML = players.map(p => `
+        <div class="lane">
+          <div class="lane-name">${p.name}</div>
+          <div class="lane-road">
+            <div class="lane-fill" id="rf-${p.id}" style="background:linear-gradient(90deg, ${p.color}99, ${p.color}); box-shadow:0 0 14px ${p.color}">
+              ${p.icon}
+            </div>
+          </div>
+          <div class="lane-pct" id="rp-${p.id}">0%</div>
+        </div>
+      `).join('');
+    }
+
+    socket.on('host:playersUpdated', (players) => {
+      currentPlayers = players;
+      renderLobbyPlayers();
+    });
+
+    socket.on('host:playerVolume', ({ id, volume }) => {
+      const v = document.getElementById(`lv-${id}`);
+      const b = document.getElementById(`lb-${id}`);
+      if (v) v.textContent = `${volume}%`;
+      if (b) b.style.width = `${volume}%`;
+    });
+
+    document.getElementById('startBtn').onclick = () => {
+      socket.emit('host:startRace', { duration: selectedDuration });
+    };
+
+    socket.on('race:countdown', ({ count }) => {
+      showScreen('countdownScreen');
+      const el = document.getElementById('countdownNum');
+      el.style.animation = 'none';
+      el.offsetHeight;
+      el.style.animation = 'pop 0.9s ease';
+      el.textContent = count;
+    });
+
+    socket.on('race:started', ({ duration, round, players }) => {
+      currentPlayers = players || currentPlayers;
+      renderLanes(currentPlayers);
+      document.getElementById('timerBox').textContent = formatTime(duration);
+      const badge = document.getElementById('roundBadge');
+      if (round === 1) badge.textContent = 'РАУНД 1 • ВІДБІРКОВИЙ';
+      else if (round === 2) badge.textContent = 'РАУНД 2 • ПІВФІНАЛ (ТОП-20)';
+      else badge.textContent = 'РАУНД 3 • ФІНАЛ (ТОП-5)';
+      showScreen('raceScreen');
+    });
+
+    socket.on('race:timer', ({ timeLeft }) => {
+      document.getElementById('timerBox').textContent = formatTime(timeLeft);
+    });
+
+    socket.on('host:raceUpdate', ({ id, progress, ranking }) => {
+  const fill = document.getElementById(`rf-${id}`);
+  const pct = document.getElementById(`rp-${id}`);
+  if (fill) fill.style.width = `${Math.min(100, progress)}%`;
+  if (pct) pct.textContent = `${Math.round(progress)}%`;
+
+  // Сортуємо доріжки: хто попереду — той на горі!
+  if (ranking) {
+    ranking.forEach((p, index) => {
+      const row = document.getElementById(`rf-${p.id}`)?.closest('.lane');
+      if (row) row.style.order = index;
+    });
+  }
+});
+
+    socket.on('race:finished', ({ ranking, round }) => {
+      showScreen('finishScreen');
+      const sub = document.getElementById('finishSubtitle');
+      const nextBtn = document.getElementById('nextRoundBtn');
+
+      if (round === 1) {
+        sub.textContent = '🏆 ПІДСУМКИ 1 ЗАЇЗДУ 🏆';
+        nextBtn.textContent = 'Наступний заїзд (ТОП-20)';
+        nextBtn.style.display = 'block';
+      } else if (round === 2) {
+        sub.textContent = '🔥 ПІДСУМКИ ПІВФІНАЛУ 🔥';
+        nextBtn.textContent = 'Фінальний заїзд (ТОП-5)';
+        nextBtn.style.display = 'block';
+      } else {
+        sub.textContent = '👑 ЧЕМПІОН ТУРНІРУ 👑';
+        nextBtn.style.display = 'none';
+      }
+
+      const podiumEl = document.getElementById('podium');
+      const [first, second, third] = ranking;
+      let html = '';
+      if (second) {
+        html += `<div class="podium-step podium-2">
+          <div class="p-medal">🥈</div>
+          <div class="p-name">${second.icon} ${second.name}</div>
+          <div class="p-pct">${Math.round(second.progress)}%</div>
+        </div>`;
+      }
+      if (first) {
+        html += `<div class="podium-step podium-1">
+          <div class="p-medal">🥇</div>
+          <div class="p-name">${first.icon} ${first.name}</div>
+          <div class="p-pct">${Math.round(first.progress)}%</div>
+        </div>`;
+      }
+      if (third) {
+        html += `<div class="podium-step podium-3">
+          <div class="p-medal">🥉</div>
+          <div class="p-name">${third.icon} ${third.name}</div>
+          <div class="p-pct">${Math.round(third.progress)}%</div>
+        </div>`;
+      }
+      podiumEl.innerHTML = html;
+
+      confetti({ particleCount: 120, angle: 60, spread: 70, origin: { x: 0, y: 0.65 } });
+      confetti({ particleCount: 120, angle: 120, spread: 70, origin: { x: 1, y: 0.65 } });
+    });
+
+    document.getElementById('nextRoundBtn').onclick = () => socket.emit('host:nextRound');
+    document.getElementById('backLobbyBtn').onclick = () => socket.emit('host:backToLobby');
+    socket.on('race:resetToLobby', () => showScreen('lobbyScreen'));
+  </script>
+</body>
+</html>

@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Гучна Гонка — Гравець</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
+    body {
+      min-height: 100vh;
+      color: #fff;
+      background: linear-gradient(-45deg, #020024, #090979, #003566, #001d3d);
+      background-size: 400% 400%;
+      animation: bgFlow 12s ease infinite;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    @keyframes bgFlow {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+    .card {
+      width: 100%;
+      max-width: 380px;
+      background: rgba(10, 20, 45, 0.82);
+      border: 1px solid rgba(0, 243, 255, 0.4);
+      box-shadow: 0 0 25px rgba(0, 243, 255, 0.25);
+      border-radius: 20px;
+      padding: 24px;
+      text-align: center;
+      backdrop-filter: blur(10px);
+    }
+    h2 { margin-bottom: 14px; text-shadow: 0 0 10px #00f3ff; }
+    input {
+      width: 100%;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(0, 243, 255, 0.4);
+      background: rgba(255,255,255,0.08);
+      color: #fff;
+      font-size: 1rem;
+      outline: none;
+    }
+    button {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 12px;
+      background: #00f3ff;
+      color: #020024;
+      font-weight: 800;
+      font-size: 1rem;
+      cursor: pointer;
+      box-shadow: 0 0 15px rgba(0, 243, 255, 0.6);
+      margin-top: 6px;
+    }
+    .error { color: #ff5c8a; margin-top: 10px; font-size: 0.9rem; }
+
+    /* Індикатор мікрофона */
+    .mic-circle {
+      width: 110px;
+      height: 110px;
+      border-radius: 50%;
+      margin: 18px auto 12px;
+      background: rgba(0, 243, 255, 0.12);
+      border: 3px solid #00f3ff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2.5rem;
+      box-shadow: 0 0 18px rgba(0, 243, 255, 0.4);
+      transition: transform 0.08s ease, box-shadow 0.08s ease, border-color 0.1s;
+    }
+    .meter-wrap {
+      width: 100%;
+      height: 18px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+      margin: 12px 0 6px;
+      border: 1px solid rgba(0, 243, 255, 0.35);
+    }
+    .meter-bar {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #00f3ff, #39ff14, #ffe600, #ff007f);
+      transition: width 0.08s linear;
+    }
+    .vol-text {
+      font-size: 1.5rem;
+      font-weight: 800;
+      color: #00f3ff;
+      text-shadow: 0 0 10px rgba(0, 243, 255, 0.7);
+    }
+    .hint { opacity: 0.8; font-size: 0.9rem; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <!-- Екран входу -->
+  <div class="card" id="joinBox">
+    <h2>Вхід у гонку</h2>
+    <input id="roomCode" placeholder="Код кімнати (4 цифри)" maxlength="4" inputmode="numeric" />
+    <input id="playerName" placeholder="Твій нік" maxlength="16" />
+    <button id="joinBtn">Увійти</button>
+    <div id="error" class="error"></div>
+  </div>
+
+  <!-- Екран перевірки мікрофона та очікування -->
+  <div class="card" id="waitBox" style="display:none;">
+    <h2 id="welcomeText">Ти в грі!</h2>
+    <p id="micStatus" class="hint">Натисни кнопку нижче, щоб увімкнути мікрофон</p>
+    <button id="micBtn">🎤 Увімкнути мікрофон</button>
+
+    <div id="micUI" style="display:none;">
+      <div class="mic-circle" id="micCircle">🎤</div>
+      <div class="meter-wrap">
+        <div class="meter-bar" id="meterBar"></div>
+      </div>
+      <div class="vol-text"><span id="volValue">0</span>%</div>
+      <p class="hint">Скажи щось або крикни "ААА!", щоб перевірити мікрофон. Чекаємо старту від ведучого!</p>
+    </div>
+    <div id="micError" class="error"></div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    let micInterval = null;
+    let savedSession = null;
+
+    document.getElementById('joinBtn').onclick = () => {
+      const roomCode = document.getElementById('roomCode').value;
+      const name = document.getElementById('playerName').value;
+      socket.emit('player:joinRoom', { roomCode, name });
+    };
+
+    socket.on('player:joined', ({ roomCode, player }) => {
+      savedSession = { roomCode, name: player.name };
+      document.getElementById('joinBox').style.display = 'none';
+      document.getElementById('waitBox').style.display = 'block';
+      document.getElementById('welcomeText').textContent = `${player.icon} ${player.name}`;
+    });
+
+    // Якщо телефон згорнули й повернулися — автоматично повертаємося в кімнату
+    socket.on('connect', () => {
+      if (savedSession) {
+        socket.emit('player:joinRoom', savedSession);
+      }
+    });
+
+    socket.on('player:error', ({ message }) => {
+      document.getElementById('error').textContent = message;
+    });
+
+    // Запуск мікрофона через Web Audio API
+    document.getElementById('micBtn').onclick = async () => {
+      const micError = document.getElementById('micError');
+      micError.textContent = '';
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false
+          }
+        });
+
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const source = audioCtx.createMediaStreamSource(stream);
+        const analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 256;
+        source.connect(analyser);
+
+        const dataArray = new Uint8Array(analyser.frequencyBinCount);
+
+        document.getElementById('micBtn').style.display = 'none';
+        document.getElementById('micStatus').style.display = 'none';
+        document.getElementById('micUI').style.display = 'block';
+
+        const meterBar = document.getElementById('meterBar');
+        const volValue = document.getElementById('volValue');
+        const micCircle = document.getElementById('micCircle');
+
+        const NOISE_GATE = 22; // усе, що тихіше за 20%, вважаємо шумом фону
+
+        if (micInterval) clearInterval(micInterval);
+        micInterval = setInterval(() => {
+          analyser.getByteTimeDomainData(dataArray);
+
+          // Рахуємо RMS (середньоквадратичну гучність)
+          let sum = 0;
+          for (let i = 0; i < dataArray.length; i++) {
+            const val = (dataArray[i] - 128) / 128; // -1..1
+            sum += val * val;
+          }
+          const rms = Math.sqrt(sum / dataArray.length);
+
+          // Масштабуємо в 0..100 (множник підсилення можна підкрутити)
+          let volume = Math.min(100, Math.round(Math.pow(rms * 1.4, 1.8) * 100));
+          if (volume < NOISE_GATE) volume = 0;
+
+          // Оновлюємо інтерфейс на телефоні
+          meterBar.style.width = volume + '%';
+          volValue.textContent = volume;
+
+          const scale = 1 + (volume / 100) * 0.28;
+          micCircle.style.transform = `scale(${scale})`;
+          micCircle.style.borderColor = volume > 65 ? '#ff007f' : volume > 30 ? '#39ff14' : '#00f3ff';
+
+          // Відправляємо гучність на сервер
+          socket.emit('player:volume', volume);
+        }, 100);
+
+      } catch (err) {
+        micError.textContent = 'Не вдалося отримати доступ до мікрофона. Перевір дозволи в браузері!';
+      }
+    };
+
+    // Відлік 3-2-1
+    socket.on('race:countdown', ({ count }) => {
+      document.getElementById('welcomeText').textContent = `СТАРТ ЧЕРЕЗ: ${count}...`;
+    });
+
+    // Старт гонки
+    socket.on('race:started', () => {
+      document.getElementById('welcomeText').textContent = '🔥 КРИЧИ В МІКРОФОН! 🔥';
+    });
+
+    // Оновлення моїх % та місця під час гонки
+    socket.on('player:stats', ({ progress, place }) => {
+      document.getElementById('welcomeText').textContent = `Ти #${place} місце • ${progress}%`;
+    });
+
+    // Фініш
+    socket.on('race:finished', ({ ranking }) => {
+      const me = ranking.findIndex(p => p.id === socket.id);
+      if (me !== -1) {
+        document.getElementById('welcomeText').textContent = `Фініш! Ти посів ${me + 1} місце 🏆`;
+      }
+    });
+
+    // Повернення в лобі для нового заїзду
+    socket.on('race:resetToLobby', () => {
+      document.getElementById('welcomeText').textContent = 'Готуємось до нового заїзду!';
+    });
+
+    // Якщо не пройшов у ТОП-6
+    socket.on('player:eliminated', () => {
+      document.getElementById('welcomeText').textContent = 'Ти не пройшов у фінал. Підтримай інших!';
+    });
+  </script>
+</body>
+</html>
