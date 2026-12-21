@@ -18,7 +18,7 @@ app.get('/', (req, res) => {
 const rooms = {};
 const ICONS = ['🚀', '🏎️', '⚡', '🔥', '🛸', '🐺', '🦁', '🐉', '🦈', '🦄'];
 const NEON_COLORS = ['#00f3ff', '#ff007f', '#39ff14', '#ffe600', '#bf00ff', '#ff6600', '#00ffcc'];
-const SPEED_MULTIPLIER = 0.01;
+const SPEED_MULTIPLIER = 0.005;
 
 function generateRoomCode() {
   let code;
