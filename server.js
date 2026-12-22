@@ -17,8 +17,11 @@ app.get('/', (req, res) => {
 
 const rooms = {};
 const ICONS = ['🚀', '🏎️', '⚡', '🔥', '🛸', '🐺', '🦁', '🐉', '🦈', '🦄'];
-const NEON_COLORS = ['#00f3ff', '#ff007f', '#39ff14', '#ffe600', '#bf00ff', '#ff6600', '#00ffcc'];
+const TEAM_ICONS = ['🔥', '⚡', '🚀', '💎', '👑', '🐉', '🦁', '🛸'];
+const NEON_COLORS = ['#00f3ff', '#ff007f', '#39ff14', '#ffe600', '#bf00ff', '#ff6600', '#00ffcc', '#ff3366'];
+
 const SPEED_MULTIPLIER = 0.003;
+const TEAM_SPEED_MULTIPLIER = 0.032; // Для інтервалу 150ms (середня гучність команди)
 
 function generateRoomCode() {
   let code;
@@ -35,6 +38,13 @@ function getSortedPlayers(room) {
   });
 }
 
+function getSortedTeams(room) {
+  return Object.values(room.activeTeams).sort((a, b) => {
+    if (b.progress !== a.progress) return b.progress - a.progress;
+    return (a.finishTime || Infinity) - (b.finishTime || Infinity);
+  });
+}
+
 function getRoundDuration(baseDuration, round) {
   if (baseDuration === 60) return 60;
   if (baseDuration === 90) return round === 3 ? 60 : 90;
@@ -46,32 +56,74 @@ function getRoundDuration(baseDuration, round) {
   return baseDuration;
 }
 
+function getTeamMvps(room) {
+  const teams = getSortedTeams(room);
+  return teams.map(team => {
+    const members = Object.values(room.allPlayers).filter(p => p.teamId === team.id);
+    const totalTeamVol = members.reduce((sum, p) => sum + (p.roundVolume || 0), 0);
+    const sortedMembers = [...members].sort((a, b) => (b.roundVolume || 0) - (a.roundVolume || 0));
+    const mvp = sortedMembers[0] || null;
+    const contributionPct = mvp && totalTeamVol > 0
+      ? Math.round((mvp.roundVolume / totalTeamVol) * 100)
+      : 0;
+
+    return {
+      teamId: team.id,
+      teamName: team.name,
+      teamIcon: team.icon,
+      teamColor: team.color,
+      memberCount: members.length,
+      mvpName: mvp ? mvp.name : '—',
+      mvpIcon: mvp ? mvp.icon : '',
+      contributionPct
+    };
+  });
+}
+
+function clearRoomIntervals(room) {
+  if (room.timerInterval) {
+    clearInterval(room.timerInterval);
+    room.timerInterval = null;
+  }
+  if (room.teamTickInterval) {
+    clearInterval(room.teamTickInterval);
+    room.teamTickInterval = null;
+  }
+}
+
 function finishRace(roomCode) {
   const room = rooms[roomCode];
   if (!room || room.state === 'finished') return;
 
   room.state = 'finished';
-  if (room.timerInterval) {
-    clearInterval(room.timerInterval);
-    room.timerInterval = null;
-  }
+  clearRoomIntervals(room);
 
-  const ranking = getSortedPlayers(room);
-  io.to(roomCode).emit('race:finished', {
-    ranking,
-    round: room.round
-  });
-  console.log(`[${roomCode}] Раунд ${room.round} завершено! Переможець: ${ranking[0]?.name || '—'}`);
+  if (room.mode === 'team') {
+    const ranking = getSortedTeams(room);
+    const teamMvps = getTeamMvps(room);
+    io.to(roomCode).emit('race:finished', {
+      mode: 'team',
+      ranking,
+      teamMvps,
+      round: room.round
+    });
+    console.log(`[${roomCode}] Командний раунд ${room.round} завершено! Лідер: ${ranking[0]?.name || '—'}`);
+  } else {
+    const ranking = getSortedPlayers(room);
+    io.to(roomCode).emit('race:finished', {
+      mode: 'solo',
+      ranking,
+      round: room.round
+    });
+    console.log(`[${roomCode}] Раунд ${room.round} завершено! Переможець: ${ranking[0]?.name || '—'}`);
+  }
 }
 
 function launchCountdown(roomCode, duration) {
   const room = rooms[roomCode];
   if (!room) return;
 
-  if (room.timerInterval) {
-    clearInterval(room.timerInterval);
-    room.timerInterval = null;
-  }
+  clearRoomIntervals(room);
 
   room.timeLeft = Number(duration) || 60;
   room.state = 'countdown';
@@ -79,7 +131,17 @@ function launchCountdown(roomCode, duration) {
   Object.values(room.players).forEach(p => {
     p.progress = 0;
     p.finishTime = null;
+    p.roundVolume = 0;
+    p.currentVolume = 0;
   });
+
+  if (room.mode === 'team') {
+    Object.values(room.activeTeams).forEach(t => {
+      t.progress = 0;
+      t.finishTime = null;
+      t.currentVolume = 0;
+    });
+  }
 
   io.to(room.hostId).emit('host:playersUpdated', Object.values(room.players));
 
@@ -97,10 +159,59 @@ function launchCountdown(roomCode, duration) {
       room.state = 'racing';
       room.startTime = Date.now();
       io.to(roomCode).emit('race:started', {
+        mode: room.mode,
         duration: room.timeLeft,
         round: room.round,
-        players: Object.values(room.players)
+        players: Object.values(room.players),
+        teams: room.mode === 'team' ? Object.values(room.activeTeams) : []
       });
+
+      if (room.mode === 'team') {
+        room.teamTickInterval = setInterval(() => {
+          if (!rooms[roomCode] || room.state !== 'racing') return;
+
+          let someoneFinished = false;
+          const teamsArr = Object.values(room.activeTeams);
+
+          teamsArr.forEach(team => {
+            const members = Object.values(room.players).filter(p => p.teamId === team.id);
+            const avgVol = members.length > 0
+              ? members.reduce((sum, p) => sum + (p.currentVolume || 0), 0) / members.length
+              : 0;
+
+            team.currentVolume = Math.round(avgVol);
+            if (team.progress < 100 && avgVol > 0) {
+              team.progress = Math.min(100, +(team.progress + avgVol * TEAM_SPEED_MULTIPLIER).toFixed(2));
+              if (team.progress >= 100 && !team.finishTime) {
+                team.finishTime = Date.now() - room.startTime;
+                someoneFinished = true;
+              }
+            }
+          });
+
+          const ranking = getSortedTeams(room);
+          io.to(room.hostId).emit('host:teamRaceUpdate', { ranking });
+
+          // Відправляємо кожному гравцю місце його команди та особистий вклад у команді
+          Object.values(room.players).forEach(p => {
+            const teamPlace = ranking.findIndex(t => t.id === p.teamId) + 1;
+            const team = room.activeTeams[p.teamId];
+            if (teamPlace > 0 && team) {
+              const members = Object.values(room.players).filter(m => m.teamId === p.teamId);
+              const totalVol = members.reduce((s, m) => s + (m.roundVolume || 0), 0);
+              const contribution = totalVol > 0 ? Math.round(((p.roundVolume || 0) / totalVol) * 100) : 0;
+              io.to(p.id).emit('player:teamStats', {
+                progress: Math.round(team.progress),
+                place: teamPlace,
+                teamName: team.name,
+                contribution
+              });
+            }
+          });
+
+          if (someoneFinished) finishRace(roomCode);
+        }, 150);
+      }
 
       room.timerInterval = setInterval(() => {
         room.timeLeft -= 1;
@@ -121,33 +232,64 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('host:createRoom', () => {
+  socket.on('host:createRoom', ({ mode = 'solo', teamNames = [] } = {}) => {
     if (!socket.data.authenticated) {
       return socket.emit('host:authError', { message: 'Спочатку введи пароль!' });
     }
 
     const code = generateRoomCode();
+    const isTeam = mode === 'team';
+    const teamsMap = {};
+
+    if (isTeam) {
+      const names = Array.isArray(teamNames) && teamNames.length >= 2
+        ? teamNames.slice(0, 8)
+        : ['Команда 1', 'Команда 2'];
+
+      names.forEach((rawName, idx) => {
+        const tid = `t${idx + 1}`;
+        const cleanName = String(rawName || '').trim().slice(0, 20) || `Команда ${idx + 1}`;
+        teamsMap[tid] = {
+          id: tid,
+          name: cleanName,
+          icon: TEAM_ICONS[idx % TEAM_ICONS.length],
+          color: NEON_COLORS[idx % NEON_COLORS.length],
+          progress: 0,
+          currentVolume: 0,
+          finishTime: null
+        };
+      });
+    }
+
     rooms[code] = {
       hostId: socket.id,
+      mode: isTeam ? 'team' : 'solo',
+      teams: teamsMap,
+      activeTeams: { ...teamsMap },
       state: 'lobby',
       players: {},
       allPlayers: {},
       baseDuration: 60,
       timeLeft: 60,
-      round: 1, // 1: усі, 2: ТОП-20, 3: ТОП-5 (фінал)
+      round: 1,
       startTime: null,
-      timerInterval: null
+      timerInterval: null,
+      teamTickInterval: null
     };
 
     socket.join(code);
     socket.data.role = 'host';
     socket.data.roomCode = code;
 
-    socket.emit('host:roomCreated', { roomCode: code });
-    console.log(`[${code}] Створено кімнату`);
+    socket.emit('host:roomCreated', {
+      roomCode: code,
+      mode: rooms[code].mode,
+      teams: Object.values(teamsMap)
+    });
+    console.log(`[${code}] Створено кімнату (${rooms[code].mode})`);
   });
 
-  socket.on('player:joinRoom', ({ roomCode, name }) => {
+  socket.on('player:joinRoom', ({ roomCode, name, teamId }) => {
     const code = (roomCode || '').trim();
     const playerName = (name || '').trim().slice(0, 16);
 
@@ -167,6 +309,15 @@ io.on('connection', (socket) => {
       return socket.emit('player:error', { message: 'Гонка вже почалася! Зачекай наступний турнір.' });
     }
 
+    // Якщо кімната командна, а гравець новий і ще не обрав команду
+    if (room.mode === 'team' && !existing && (!teamId || !room.teams[teamId])) {
+      return socket.emit('player:selectTeam', {
+        roomCode: code,
+        name: playerName,
+        teams: Object.values(room.teams)
+      });
+    }
+
     if (existing) {
       delete room.players[existing.id];
       delete room.allPlayers[existing.id];
@@ -174,20 +325,26 @@ io.on('connection', (socket) => {
       room.allPlayers[socket.id] = existing;
       if (room.state === 'lobby') {
         room.players[socket.id] = existing;
+      } else if (room.mode === 'team' && room.activeTeams[existing.teamId]) {
+        room.players[socket.id] = existing;
       }
     } else {
+      const assignedTeam = room.mode === 'team' ? room.teams[teamId] : null;
       const playerObj = {
         id: socket.id,
         name: playerName,
-        icon: ICONS[Math.floor(Math.random() * ICONS.length)],
-        color: NEON_COLORS[Math.floor(Math.random() * NEON_COLORS.length)],
+        icon: assignedTeam ? assignedTeam.icon : ICONS[Math.floor(Math.random() * ICONS.length)],
+        color: assignedTeam ? assignedTeam.color : NEON_COLORS[Math.floor(Math.random() * NEON_COLORS.length)],
+        teamId: assignedTeam ? assignedTeam.id : null,
+        teamName: assignedTeam ? assignedTeam.name : null,
         progress: 0,
         currentVolume: 0,
+        roundVolume: 0,
         finishTime: null
       };
       room.players[socket.id] = playerObj;
       room.allPlayers[socket.id] = playerObj;
-      console.log(`[${code}] + ${playerName}`);
+      console.log(`[${code}] + ${playerName}${assignedTeam ? ` (${assignedTeam.name})` : ''}`);
     }
 
     socket.join(code);
@@ -196,6 +353,7 @@ io.on('connection', (socket) => {
 
     socket.emit('player:joined', {
       roomCode: code,
+      mode: room.mode,
       player: room.allPlayers[socket.id],
       state: room.state
     });
@@ -203,7 +361,7 @@ io.on('connection', (socket) => {
     io.to(room.hostId).emit('host:playersUpdated', Object.values(room.players));
   });
 
-  // 1-й заїзд турніру (усі гравці)
+  // 1-й заїзд турніру
   socket.on('host:startRace', ({ duration = 60 } = {}) => {
     const { role, roomCode } = socket.data || {};
     if (role !== 'host' || !rooms[roomCode]) return;
@@ -213,60 +371,104 @@ io.on('connection', (socket) => {
     room.baseDuration = Number(duration) || 60;
     room.round = 1;
     room.players = { ...room.allPlayers };
+    if (room.mode === 'team') {
+      room.activeTeams = { ...room.teams };
+    }
     const dur = getRoundDuration(room.baseDuration, 1);
     launchCountdown(roomCode, dur);
   });
 
-  // Наступний раунд турніру (Раунд 2: ТОП-20, Раунд 3: ТОП-5)
+  // Наступний раунд турніру
   socket.on('host:nextRound', () => {
     const { role, roomCode } = socket.data || {};
     if (role !== 'host' || !rooms[roomCode]) return;
     const room = rooms[roomCode];
 
-    const ranking = getSortedPlayers(room);
-    if (room.round === 1) {
-      const top20 = ranking.slice(0, 20);
-      const topIds = new Set(top20.map(p => p.id));
-      Object.keys(room.players).forEach(id => {
-        if (!topIds.has(id)) io.to(id).emit('player:eliminated');
-      });
-      room.players = {};
-      top20.forEach(p => { room.players[p.id] = p; });
-      room.round = 2;
-    } else if (room.round === 2) {
-      const top5 = ranking.slice(0, 5);
-      const topIds = new Set(top5.map(p => p.id));
-      Object.keys(room.players).forEach(id => {
-        if (!topIds.has(id)) io.to(id).emit('player:eliminated');
-      });
-      room.players = {};
-      top5.forEach(p => { room.players[p.id] = p; });
-      room.round = 3;
+    if (room.mode === 'team') {
+      const ranking = getSortedTeams(room);
+      if (room.round === 1) {
+        const keepCount = Math.min(ranking.length, 4);
+        const topTeams = ranking.slice(0, keepCount);
+        const topTeamIds = new Set(topTeams.map(t => t.id));
+        Object.values(room.players).forEach(p => {
+          if (!topTeamIds.has(p.teamId)) io.to(p.id).emit('player:eliminated');
+        });
+        room.activeTeams = {};
+        topTeams.forEach(t => { room.activeTeams[t.id] = t; });
+        room.players = {};
+        Object.values(room.allPlayers).forEach(p => {
+          if (topTeamIds.has(p.teamId)) room.players[p.id] = p;
+        });
+        room.round = 2;
+      } else if (room.round === 2) {
+        const keepCount = Math.min(ranking.length, 3);
+        const topTeams = ranking.slice(0, keepCount);
+        const topTeamIds = new Set(topTeams.map(t => t.id));
+        Object.values(room.players).forEach(p => {
+          if (!topTeamIds.has(p.teamId)) io.to(p.id).emit('player:eliminated');
+        });
+        room.activeTeams = {};
+        topTeams.forEach(t => { room.activeTeams[t.id] = t; });
+        room.players = {};
+        Object.values(room.allPlayers).forEach(p => {
+          if (topTeamIds.has(p.teamId)) room.players[p.id] = p;
+        });
+        room.round = 3;
+      } else {
+        return;
+      }
     } else {
-      return;
+      const ranking = getSortedPlayers(room);
+      if (room.round === 1) {
+        const top20 = ranking.slice(0, 20);
+        const topIds = new Set(top20.map(p => p.id));
+        Object.keys(room.players).forEach(id => {
+          if (!topIds.has(id)) io.to(id).emit('player:eliminated');
+        });
+        room.players = {};
+        top20.forEach(p => { room.players[p.id] = p; });
+        room.round = 2;
+      } else if (room.round === 2) {
+        const top5 = ranking.slice(0, 5);
+        const topIds = new Set(top5.map(p => p.id));
+        Object.keys(room.players).forEach(id => {
+          if (!topIds.has(id)) io.to(id).emit('player:eliminated');
+        });
+        room.players = {};
+        top5.forEach(p => { room.players[p.id] = p; });
+        room.round = 3;
+      } else {
+        return;
+      }
     }
 
     const dur = getRoundDuration(room.baseDuration, room.round);
     launchCountdown(roomCode, dur);
   });
 
-  // Повернення в лобі (усі гравці знову в строю, раунд 1)
+  // Повернення в лобі
   socket.on('host:backToLobby', () => {
     const { role, roomCode } = socket.data || {};
     if (role !== 'host' || !rooms[roomCode]) return;
     const room = rooms[roomCode];
 
-    if (room.timerInterval) {
-      clearInterval(room.timerInterval);
-      room.timerInterval = null;
-    }
+    clearRoomIntervals(room);
 
     room.players = { ...room.allPlayers };
     Object.values(room.players).forEach(p => {
       p.progress = 0;
       p.currentVolume = 0;
+      p.roundVolume = 0;
       p.finishTime = null;
     });
+    if (room.mode === 'team') {
+      room.activeTeams = { ...room.teams };
+      Object.values(room.teams).forEach(t => {
+        t.progress = 0;
+        t.currentVolume = 0;
+        t.finishTime = null;
+      });
+    }
     room.state = 'lobby';
     room.round = 1;
 
@@ -284,28 +486,32 @@ io.on('connection', (socket) => {
     const safeVol = Math.max(0, Math.min(100, Math.round(Number(volume) || 0)));
     player.currentVolume = safeVol;
 
-    if (room.state === 'racing' && player.progress < 100) {
-      player.progress = Math.min(100, +(player.progress + safeVol * SPEED_MULTIPLIER).toFixed(2));
-      if (player.progress >= 100 && !player.finishTime) {
-        player.finishTime = Date.now() - room.startTime;
+    if (room.state === 'racing') {
+      player.roundVolume = (player.roundVolume || 0) + safeVol;
+
+      if (room.mode === 'solo' && player.progress < 100) {
+        player.progress = Math.min(100, +(player.progress + safeVol * SPEED_MULTIPLIER).toFixed(2));
+        if (player.progress >= 100 && !player.finishTime) {
+          player.finishTime = Date.now() - room.startTime;
+        }
+
+        const ranking = getSortedPlayers(room);
+        const place = ranking.findIndex(p => p.id === socket.id) + 1;
+
+        io.to(room.hostId).emit('host:raceUpdate', {
+          id: socket.id,
+          volume: safeVol,
+          progress: player.progress,
+          ranking
+        });
+
+        socket.emit('player:stats', {
+          progress: Math.round(player.progress),
+          place
+        });
+
+        if (player.progress >= 100) finishRace(roomCode);
       }
-
-      const ranking = getSortedPlayers(room);
-      const place = ranking.findIndex(p => p.id === socket.id) + 1;
-
-      io.to(room.hostId).emit('host:raceUpdate', {
-        id: socket.id,
-        volume: safeVol,
-        progress: player.progress,
-        ranking
-      });
-
-      socket.emit('player:stats', {
-        progress: Math.round(player.progress),
-        place
-      });
-
-      if (player.progress >= 100) finishRace(roomCode);
     } else if (room.state === 'lobby') {
       io.to(room.hostId).emit('host:playerVolume', { id: socket.id, volume: safeVol });
     }
@@ -317,7 +523,7 @@ io.on('connection', (socket) => {
     const room = rooms[roomCode];
 
     if (role === 'host') {
-      if (room.timerInterval) clearInterval(room.timerInterval);
+      clearRoomIntervals(room);
       io.to(roomCode).emit('player:error', { message: 'Ведучий завершив кімнату.' });
       delete rooms[roomCode];
     } else if (role === 'player' && room.state === 'lobby') {

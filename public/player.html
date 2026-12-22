@@ -58,7 +58,42 @@
       box-shadow: 0 0 15px rgba(0, 243, 255, 0.6);
       margin-top: 6px;
     }
+    .btn-ghost {
+      background: rgba(255,255,255,0.08);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.25);
+      box-shadow: none;
+    }
     .error { color: #ff5c8a; margin-top: 10px; font-size: 0.9rem; }
+
+    /* Вибір команди */
+    .team-list {
+      display: flex; flex-direction: column; gap: 10px;
+      margin: 14px 0 8px;
+      max-height: 50vh; overflow-y: auto;
+    }
+    .team-pick-btn {
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 2px solid #00f3ff;
+      color: #fff;
+      font-weight: 800;
+      font-size: 1.05rem;
+      box-shadow: none;
+      margin-top: 0;
+    }
+    .team-badge {
+      display: inline-block;
+      margin-bottom: 10px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 800;
+      border: 1px solid rgba(0, 243, 255, 0.45);
+      background: rgba(255, 255, 255, 0.06);
+    }
 
     /* Індикатор мікрофона */
     .mic-circle {
@@ -110,9 +145,18 @@
     <div id="error" class="error"></div>
   </div>
 
+  <!-- Екран вибору команди (для командного турніру) -->
+  <div class="card" id="teamBox" style="display:none;">
+    <h2>Обери свою команду</h2>
+    <p class="hint">Натисни на назву свого столу / команди:</p>
+    <div id="teamList" class="team-list"></div>
+    <button id="backToJoinBtn" class="btn-ghost">← Назад</button>
+  </div>
+
   <!-- Екран перевірки мікрофона та очікування -->
   <div class="card" id="waitBox" style="display:none;">
     <h2 id="welcomeText">Ти в грі!</h2>
+    <div id="teamBadge" class="team-badge" style="display:none;"></div>
     <p id="micStatus" class="hint">Натисни кнопку нижче, щоб увімкнути мікрофон</p>
     <button id="micBtn">🎤 Увімкнути мікрофон</button>
 
@@ -122,7 +166,7 @@
         <div class="meter-bar" id="meterBar"></div>
       </div>
       <div class="vol-text"><span id="volValue">0</span>%</div>
-      <p class="hint">Скажи щось або крикни "ААА!", щоб перевірити мікрофон. Чекаємо старту від ведучого!</p>
+      <p id="subStats" class="hint">Скажи щось або крикни "ААА!", щоб перевірити мікрофон. Чекаємо старту від ведучого!</p>
     </div>
     <div id="micError" class="error"></div>
   </div>
@@ -132,21 +176,61 @@
     const socket = io();
     let micInterval = null;
     let savedSession = null;
+    let myTeamId = null;
 
     document.getElementById('joinBtn').onclick = () => {
+      document.getElementById('error').textContent = '';
       const roomCode = document.getElementById('roomCode').value;
       const name = document.getElementById('playerName').value;
       socket.emit('player:joinRoom', { roomCode, name });
     };
 
-    socket.on('player:joined', ({ roomCode, player }) => {
-      savedSession = { roomCode, name: player.name };
+    socket.on('player:selectTeam', ({ roomCode, name, teams }) => {
       document.getElementById('joinBox').style.display = 'none';
-      document.getElementById('waitBox').style.display = 'block';
-      document.getElementById('welcomeText').textContent = `${player.icon} ${player.name}`;
+      document.getElementById('teamBox').style.display = 'block';
+      const list = document.getElementById('teamList');
+      list.innerHTML = teams.map(t => `
+        <button class="team-pick-btn" data-tid="${t.id}" style="border-color:${t.color}; color:${t.color};">
+          ${t.icon} ${t.name}
+        </button>
+      `).join('');
+
+      list.querySelectorAll('.team-pick-btn').forEach(btn => {
+        btn.onclick = () => {
+          socket.emit('player:joinRoom', {
+            roomCode,
+            name,
+            teamId: btn.dataset.tid
+          });
+        };
+      });
     });
 
-    // Якщо телефон згорнули й повернулися — автоматично повертаємося в кімнату
+    document.getElementById('backToJoinBtn').onclick = () => {
+      document.getElementById('teamBox').style.display = 'none';
+      document.getElementById('joinBox').style.display = 'block';
+    };
+
+    socket.on('player:joined', ({ roomCode, mode, player }) => {
+      myTeamId = player.teamId || null;
+      savedSession = { roomCode, name: player.name, teamId: myTeamId };
+      document.getElementById('joinBox').style.display = 'none';
+      document.getElementById('teamBox').style.display = 'none';
+      document.getElementById('waitBox').style.display = 'block';
+      document.getElementById('welcomeText').textContent = `${player.icon} ${player.name}`;
+
+      const badge = document.getElementById('teamBadge');
+      if (mode === 'team' && player.teamName) {
+        badge.style.display = 'inline-block';
+        badge.textContent = `Команда: ${player.teamName}`;
+        badge.style.borderColor = player.color;
+        badge.style.color = player.color;
+      } else {
+        badge.style.display = 'none';
+      }
+    });
+
+    // Автоматичне повернення при згортанні браузера
     socket.on('connect', () => {
       if (savedSession) {
         socket.emit('player:joinRoom', savedSession);
@@ -187,25 +271,22 @@
         const volValue = document.getElementById('volValue');
         const micCircle = document.getElementById('micCircle');
 
-        const NOISE_GATE = 22; // усе, що тихіше за 20%, вважаємо шумом фону
+        const NOISE_GATE = 22;
 
         if (micInterval) clearInterval(micInterval);
         micInterval = setInterval(() => {
           analyser.getByteTimeDomainData(dataArray);
 
-          // Рахуємо RMS (середньоквадратичну гучність)
           let sum = 0;
           for (let i = 0; i < dataArray.length; i++) {
-            const val = (dataArray[i] - 128) / 128; // -1..1
+            const val = (dataArray[i] - 128) / 128;
             sum += val * val;
           }
           const rms = Math.sqrt(sum / dataArray.length);
 
-          // Масштабуємо в 0..100 (множник підсилення можна підкрутити)
           let volume = Math.min(100, Math.round(Math.pow(rms * 1.4, 1.8) * 100));
           if (volume < NOISE_GATE) volume = 0;
 
-          // Оновлюємо інтерфейс на телефоні
           meterBar.style.width = volume + '%';
           volValue.textContent = volume;
 
@@ -213,7 +294,6 @@
           micCircle.style.transform = `scale(${scale})`;
           micCircle.style.borderColor = volume > 65 ? '#ff007f' : volume > 30 ? '#39ff14' : '#00f3ff';
 
-          // Відправляємо гучність на сервер
           socket.emit('player:volume', volume);
         }, 100);
 
@@ -232,27 +312,43 @@
       document.getElementById('welcomeText').textContent = '🔥 КРИЧИ В МІКРОФОН! 🔥';
     });
 
-    // Оновлення моїх % та місця під час гонки
+    // Соло-статистика
     socket.on('player:stats', ({ progress, place }) => {
       document.getElementById('welcomeText').textContent = `Ти #${place} місце • ${progress}%`;
     });
 
+    // Командна статистика
+    socket.on('player:teamStats', ({ progress, place, contribution }) => {
+      document.getElementById('welcomeText').textContent = `Команда #${place} • ${progress}%`;
+      const sub = document.getElementById('subStats');
+      if (sub) sub.textContent = `Твій вклад у команду: ${contribution}%`;
+    });
+
     // Фініш
-    socket.on('race:finished', ({ ranking }) => {
-      const me = ranking.findIndex(p => p.id === socket.id);
-      if (me !== -1) {
-        document.getElementById('welcomeText').textContent = `Фініш! Ти посів ${me + 1} місце 🏆`;
+    socket.on('race:finished', ({ mode, ranking }) => {
+      if (mode === 'team') {
+        const place = ranking.findIndex(t => t.id === myTeamId);
+        if (place !== -1) {
+          document.getElementById('welcomeText').textContent = `Фініш! Команда посіла ${place + 1} місце 🏆`;
+        }
+      } else {
+        const me = ranking.findIndex(p => p.id === socket.id);
+        if (me !== -1) {
+          document.getElementById('welcomeText').textContent = `Фініш! Ти посів ${me + 1} місце 🏆`;
+        }
       }
     });
 
     // Повернення в лобі для нового заїзду
     socket.on('race:resetToLobby', () => {
       document.getElementById('welcomeText').textContent = 'Готуємось до нового заїзду!';
+      const sub = document.getElementById('subStats');
+      if (sub) sub.textContent = 'Чекаємо старту від ведучого!';
     });
 
-    // Якщо не пройшов у ТОП-6
+    // Якщо не пройшов у наступний раунд
     socket.on('player:eliminated', () => {
-      document.getElementById('welcomeText').textContent = 'Ти не пройшов у фінал. Підтримай інших!';
+      document.getElementById('welcomeText').textContent = 'Ти не пройшов у наступний раунд. Підтримай інших!';
     });
   </script>
 </body>

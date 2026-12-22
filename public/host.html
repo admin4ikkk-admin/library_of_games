@@ -2,9 +2,9 @@
 <html lang="uk">
 <head>
   <meta charset="UTF-8">
-  <title>Гучні Перегони — Ведучий</title>
+  <title>Авторська бібліотека інтерактивів — Володимир Наконечний</title>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/confetti.browser.min.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
     body {
@@ -57,7 +57,21 @@
       border-radius: 24px; padding: 26px; backdrop-filter: blur(12px);
     }
 
-    /* Стартовий екран */
+    /* Кнопка повернення */
+    .back-home-btn {
+      position: fixed; top: 16px; left: 18px; z-index: 100;
+      padding: 8px 14px; border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      background: rgba(8, 18, 42, 0.7); color: #fff;
+      font-weight: 700; cursor: pointer; backdrop-filter: blur(8px);
+      display: none;
+    }
+    .back-home-btn:hover { background: rgba(255, 255, 255, 0.14); }
+    #welcomeScreen.active .back-home-btn,
+    #teamSetupScreen.active .back-home-btn,
+    #lobbyScreen.active .back-home-btn { display: block; }
+
+    /* Стартовий екран та вітальний екран бібліотеки */
     .hero-title {
       font-size: 4.8rem; font-weight: 900; letter-spacing: 5px; text-align: center;
       background: linear-gradient(90deg, #fff, #00f3ff, #fff);
@@ -68,6 +82,9 @@
       filter: drop-shadow(0 0 24px rgba(0, 243, 255, 0.75));
       animation: titleShine 5s linear infinite; margin-bottom: 14px;
     }
+    .lib-hero-title {
+      font-size: 3.4rem; letter-spacing: 3px; line-height: 1.15; max-width: 980px;
+    }
     @keyframes titleShine { to { background-position: 200% center; } }
     .hero-author {
       font-size: 0.95rem; font-weight: 600; color: #ffd166;
@@ -76,12 +93,63 @@
       background: rgba(255, 209, 102, 0.1);
       border: 1px solid rgba(255, 209, 102, 0.35); margin-bottom: 34px;
     }
-    .hero-buttons { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 320px; }
+    .hero-buttons { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 340px; }
     .pulse-play { animation: pulseGlow 2.2s ease-in-out infinite; }
     @keyframes pulseGlow {
-      0%, 100% { box-shadow: 0 0 20px rgba(0, 243, 255, 0.5); transform: scale(1); }
-      50% { box-shadow: 0 0 36px rgba(0, 243, 255, 0.9); transform: scale(1.03); }
+      0%, 100% { box-shadow: 0 0 18px rgba(0, 243, 255, 0.45); }
+      50% { box-shadow: 0 0 38px rgba(0, 243, 255, 0.95); }
     }
+
+    /* Меню вибору ігор бібліотеки */
+    .library-grid {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 24px;
+      width: 100%;
+      max-width: 1140px;
+      margin-top: 26px;
+    }
+    .game-card {
+      width: 260px;
+      background: rgba(8, 18, 42, 0.82);
+      border: 1px solid rgba(0, 243, 255, 0.45);
+      border-radius: 22px;
+      padding: 30px 20px;
+      text-align: center;
+      cursor: pointer;
+      backdrop-filter: blur(12px);
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      box-shadow: 0 0 24px rgba(0, 243, 255, 0.16);
+    }
+    .game-card:hover {
+      transform: translateY(-5px);
+      border-color: #00f3ff;
+      box-shadow: 0 0 34px rgba(0, 243, 255, 0.45);
+    }
+    .game-card.disabled {
+      border-color: rgba(255, 255, 255, 0.18);
+      opacity: 0.72;
+      box-shadow: none;
+    }
+    .game-card.disabled:hover {
+      transform: translateY(-2px);
+      border-color: rgba(255, 209, 102, 0.5);
+      box-shadow: 0 0 20px rgba(255, 209, 102, 0.18);
+    }
+    .game-card-icon { font-size: 3.4rem; filter: drop-shadow(0 0 12px rgba(0, 243, 255, 0.5)); }
+    .game-card-title { font-size: 1.35rem; font-weight: 900; letter-spacing: 0.5px; line-height: 1.25; }
+    .game-badge {
+      font-size: 0.75rem; font-weight: 800; letter-spacing: 1px; text-transform: uppercase;
+      padding: 4px 12px; border-radius: 999px;
+    }
+    .badge-ready { background: rgba(57, 255, 20, 0.16); color: #39ff14; border: 1px solid rgba(57, 255, 20, 0.45); }
+    .badge-soon { background: rgba(255, 209, 102, 0.14); color: #ffd166; border: 1px solid rgba(255, 209, 102, 0.4); }
 
     .auth-input {
       width: 100%; padding: 14px 16px; margin: 12px 0; border-radius: 12px;
@@ -90,17 +158,32 @@
     }
     .error-text { color: #ff5c8a; margin-top: 10px; font-weight: 600; min-height: 20px; }
 
-    /* Лобі */
-    .back-home-btn {
-      position: fixed; top: 16px; left: 18px; z-index: 100;
-      padding: 8px 14px; border-radius: 10px;
-      border: 1px solid rgba(255, 255, 255, 0.3);
-      background: rgba(8, 18, 42, 0.7); color: #fff;
-      font-weight: 700; cursor: pointer; backdrop-filter: blur(8px);
-      display: none;
+    /* Налаштування команд */
+    .team-count-pills {
+      display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 14px 0 18px;
     }
-    #lobbyScreen.active .back-home-btn { display: block; }
+    .team-count-btn {
+      width: 44px; height: 44px; border-radius: 12px;
+      border: 1px solid rgba(0, 243, 255, 0.4);
+      background: rgba(255, 255, 255, 0.06);
+      color: #fff; font-weight: 800; font-size: 1.1rem; cursor: pointer;
+    }
+    .team-count-btn.active {
+      background: #00f3ff; color: #020024;
+      box-shadow: 0 0 14px rgba(0, 243, 255, 0.7);
+    }
+    .team-names-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;
+      margin-bottom: 18px; max-height: 240px; overflow-y: auto; padding-right: 4px;
+    }
+    .team-name-input {
+      width: 100%; padding: 10px 12px; border-radius: 10px;
+      border: 1px solid rgba(0, 243, 255, 0.35);
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff; font-size: 0.95rem; font-weight: 700; outline: none;
+    }
 
+    /* Лобі */
     .lobby-wrap {
       display: grid; grid-template-columns: 330px 1fr; gap: 24px;
       width: 100%; max-width: 1200px; align-items: start;
@@ -155,6 +238,27 @@
     .mini-bar-wrap { height: 8px; background: rgba(255,255,255,0.12); border-radius: 999px; overflow: hidden; margin-top: 8px; }
     .mini-bar { height: 100%; width: 0%; border-radius: 999px; transition: width 0.14s ease-out; }
 
+    /* Команди в лобі */
+    .teams-lobby-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 12px; margin-top: 14px; max-height: calc(100vh - 200px); overflow-y: auto;
+    }
+    .team-lobby-box {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(0,243,255,0.35);
+      border-radius: 16px; padding: 12px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .team-lobby-header {
+      display: flex; justify-content: space-between; align-items: center;
+      font-weight: 900; font-size: 1rem;
+      padding-bottom: 6px; border-bottom: 1px solid rgba(255,255,255,0.12);
+    }
+    .team-member-list {
+      display: flex; flex-direction: column; gap: 6px;
+      max-height: 180px; overflow-y: auto;
+    }
+
     /* Відлік */
     .countdown-num {
       font-size: 14rem; font-weight: 900; color: #00f3ff;
@@ -191,8 +295,8 @@
       flex-direction: column;
     }
     #lanesContainer {
-        display: flex;
-        flex-direction: column;
+      display: flex;
+      flex-direction: column;
     }
     .finish-line {
       position: absolute; top: 12px; bottom: 12px; right: 54px; width: 10px;
@@ -200,7 +304,7 @@
       opacity: 0.75; border-radius: 4px; z-index: 1;
     }
     .lane { display: flex; align-items: center; gap: 12px; margin: 10px 0; position: relative; z-index: 2; }
-    .lane-name { width: 165px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .lane-name { width: 185px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .lane-road { flex: 1; height: 34px; background: rgba(255,255,255,0.07); border-radius: 999px; overflow: hidden; margin-right: 40px; }
     .lane-fill {
       height: 100%; width: 0%; border-radius: 999px; transition: width 0.16s ease-out;
@@ -215,7 +319,7 @@
     @keyframes speedShine { 100% { transform: translateX(100%); } }
     .lane-pct { width: 52px; text-align: right; font-weight: 800; color: #00f3ff; }
 
-    /* П'єдестал (як у Kahoot) */
+    /* П'єдестал */
     .victory-rays {
       position: fixed; top: 50%; left: 50%; width: 140vmax; height: 140vmax;
       transform: translate(-50%, -50%);
@@ -262,7 +366,100 @@
     .podium-1 .p-name { font-size: 1.7rem; color: #ffe600; text-shadow: 0 0 18px rgba(255,230,0,0.8); }
     .p-pct { font-size: 1rem; font-weight: 700; opacity: 0.85; margin-top: 6px; }
 
-    .finish-actions { display: flex; gap: 14px; width: 100%; max-width: 560px; position: relative; z-index: 2; }
+    .finish-actions {
+      display: flex; gap: 14px; flex-wrap: wrap; justify-content: center;
+      width: 100%; max-width: 780px; position: relative; z-index: 2;
+    }
+    .finish-actions .btn { flex: 1; min-width: 200px; }
+
+    /* Модальне вікно таблиці лідерів */
+    .modal-overlay {
+      position: fixed; inset: 0; z-index: 200;
+      display: none; align-items: center; justify-content: center;
+      padding: 20px;
+      background: rgba(2, 0, 36, 0.68);
+      backdrop-filter: blur(6px);
+    }
+    .modal-overlay.open { display: flex; }
+
+    .modal-card {
+      width: 100%; max-width: 540px; max-height: 78vh;
+      display: flex; flex-direction: column;
+      background: rgba(8, 18, 42, 0.96);
+      border: 1px solid rgba(0, 243, 255, 0.5);
+      box-shadow: 0 0 40px rgba(0, 243, 255, 0.28);
+      border-radius: 22px; overflow: hidden;
+      animation: modalPop 0.18s ease-out;
+    }
+    @keyframes modalPop {
+      from { transform: scale(0.94); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+    .modal-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 16px 20px;
+      border-bottom: 1px solid rgba(0, 243, 255, 0.22);
+    }
+    .modal-title {
+      font-size: 1.05rem; font-weight: 800; letter-spacing: 0.8px;
+      text-transform: uppercase; color: #00f3ff;
+    }
+    .modal-close {
+      width: 34px; height: 34px; border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff; font-size: 1.35rem; line-height: 1;
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+    }
+    .modal-close:hover { background: rgba(255, 0, 127, 0.28); border-color: #ff007f; }
+
+    .modal-body {
+      padding: 14px 18px 18px;
+      overflow-y: auto; flex: 1;
+    }
+    .lb-row {
+      display: grid; grid-template-columns: 48px 1fr 70px;
+      align-items: center; gap: 10px;
+      padding: 8px 12px; border-radius: 10px;
+      background: rgba(255, 255, 255, 0.04);
+      margin-bottom: 6px; font-weight: 700; font-size: 0.98rem;
+    }
+    .lb-row:last-child { margin-bottom: 0; }
+    .lb-row.top-1 { background: rgba(255, 215, 0, 0.16); border: 1px solid rgba(255, 215, 0, 0.45); color: #ffe600; }
+    .lb-row.top-2 { background: rgba(203, 213, 225, 0.12); border: 1px solid rgba(203, 213, 225, 0.35); }
+    .lb-row.top-3 { background: rgba(217, 119, 6, 0.12); border: 1px solid rgba(217, 119, 6, 0.35); }
+    .lb-place { font-weight: 900; color: #00f3ff; }
+    .lb-row.top-1 .lb-place { color: #ffe600; }
+    .lb-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .lb-pct { text-align: right; color: #00f3ff; font-weight: 800; }
+
+    /* Блок MVP у модалці */
+    .mvp-section {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(255, 209, 102, 0.28);
+    }
+    .mvp-section-title {
+      font-size: 0.9rem; font-weight: 800; letter-spacing: 0.8px;
+      text-transform: uppercase; color: #ffd166; margin-bottom: 10px;
+      text-align: center;
+    }
+    .mvp-row {
+      display: grid; grid-template-columns: 1fr auto;
+      align-items: center; gap: 10px;
+      padding: 9px 12px; border-radius: 10px;
+      background: rgba(255, 209, 102, 0.08);
+      border: 1px solid rgba(255, 209, 102, 0.22);
+      margin-bottom: 6px; font-size: 0.93rem;
+    }
+    .mvp-team { font-weight: 800; font-size: 0.88rem; opacity: 0.9; }
+    .mvp-player { font-weight: 700; margin-top: 2px; }
+    .mvp-pct {
+      font-weight: 900; color: #ffd166;
+      background: rgba(255, 209, 102, 0.14);
+      padding: 4px 10px; border-radius: 999px;
+      font-size: 0.9rem; white-space: nowrap;
+    }
   </style>
 </head>
 <body>
@@ -281,25 +478,68 @@
     </div>
   </div>
 
-  <!-- 1. СТАРТОВИЙ ЕКРАН -->
+  <!-- 1A. ВІТАЛЬНИЙ ЕКРАН БІБЛІОТЕКИ -->
+  <div id="libraryWelcomeScreen" class="screen">
+    <div class="hero-title lib-hero-title">АВТОРСЬКА БІБЛІОТЕКА ІНТЕРАКТИВІВ</div>
+    <div class="hero-author">Володимир Наконечний</div>
+    <div class="hero-buttons">
+      <button id="enterLibraryBtn" class="btn btn-primary pulse-play" style="font-size:1.2rem; padding:18px; letter-spacing:1.2px;">
+        УВІЙТИ В БІБЛІОТЕКУ
+      </button>
+    </div>
+  </div>
+
+  <!-- 1B. МЕНЮ ВИБОРУ ІГОР БІБЛІОТЕКИ -->
+  <div id="libraryMenuScreen" class="screen">
+    <div class="title" style="margin-bottom:6px;">ОБЕРИ ІНТЕРАКТИВ</div>
+    <div class="hero-author" style="margin-bottom:10px;">Авторська бібліотека • Володимир Наконечний</div>
+    <div class="library-grid">
+      <div id="openLoudRaceCard" class="game-card">
+        <div class="game-card-icon">🏎️</div>
+        <span class="game-badge badge-ready">Готово</span>
+        <div class="game-card-title">Гучні Перегони</div>
+      </div>
+
+      <div id="openLaserTunnelCard" class="game-card disabled">
+        <div class="game-card-icon">🎵</div>
+        <span class="game-badge badge-soon">У розробці</span>
+        <div class="game-card-title">Лазерний тунель / Неонове караоке</div>
+      </div>
+    </div>
+    <div id="libraryNotice" class="error-text" style="color:#ffd166; margin-top:16px;"></div>
+  </div>
+
+  <!-- 2. СТАРТОВИЙ ЕКРАН «ГУЧНІ ПЕРЕГОНИ» -->
   <div id="welcomeScreen" class="screen">
+    <button id="backToLibraryBtn" class="back-home-btn">← До бібліотеки</button>
     <div class="hero-title">ГУЧНІ ПЕРЕГОНИ</div>
     <div class="hero-author">Авторський інтерактив • Володимир Наконечний</div>
     <div class="hero-buttons">
       <button id="createLobbyBtn" class="btn btn-primary pulse-play" style="font-size:1.25rem; padding:18px; letter-spacing:1.5px;">
         ГРАТИ ТУРНІР
       </button>
-      <button id="teamModeBtn" class="btn btn-ghost" style="padding:14px; opacity:0.8;">
-        КОМАНДНИЙ ТУРНІР (скоро)
+      <button id="teamModeBtn" class="btn btn-pink" style="font-size:1.1rem; padding:16px; letter-spacing:1px;">
+        КОМАНДНИЙ ТУРНІР
       </button>
     </div>
-    <div id="teamNotice" class="error-text" style="color:#ffd166; margin-top:14px;"></div>
   </div>
 
-  <!-- 2. ЛОБІ -->
+  <!-- 2B. НАЛАШТУВАННЯ КОМАНД -->
+  <div id="teamSetupScreen" class="screen">
+    <button id="backFromTeamSetupBtn" class="back-home-btn">← Назад</button>
+    <div class="card" style="width:100%; max-width:540px; text-align:center;">
+      <h2 style="text-shadow:0 0 12px #00f3ff; margin-bottom:6px;">👥 Налаштування команд</h2>
+      <p style="opacity:0.8; font-size:0.92rem;">Обери кількість команд і (за бажанням) зміни їхні назви:</p>
+      <div id="teamCountPills" class="team-count-pills"></div>
+      <div id="teamNamesGrid" class="team-names-grid"></div>
+      <button id="createTeamLobbyBtn" class="btn btn-primary">СТВОРИТИ КОМАНДНУ КІМНАТУ</button>
+    </div>
+  </div>
+
+  <!-- 3. ЛОБІ -->
   <div id="lobbyScreen" class="screen">
     <button id="backHomeBtn" class="back-home-btn">← На головну</button>
-    <div class="title">ГУЧНІ ПЕРЕГОНИ</div>
+    <div id="lobbyTitle" class="title">ГУЧНІ ПЕРЕГОНИ</div>
     <div class="lobby-wrap">
       <div class="card" style="text-align:center;">
         <p style="opacity:0.85; font-weight:600;">Скануй QR, щоб зайти:</p>
@@ -321,12 +561,12 @@
     </div>
   </div>
 
-  <!-- 3. ВІДЛІК -->
+  <!-- 4. ВІДЛІК -->
   <div id="countdownScreen" class="screen">
     <div id="countdownNum" class="countdown-num">3</div>
   </div>
 
-  <!-- 4. ГОНКА -->
+  <!-- 5. ГОНКА -->
   <div id="raceScreen" class="screen">
     <div class="race-header">
       <div>
@@ -341,7 +581,7 @@
     </div>
   </div>
 
-  <!-- 5. ФІНІШ (П'ЄДЕСТАЛ) -->
+  <!-- 6. ФІНІШ (П'ЄДЕСТАЛ) -->
   <div id="finishScreen" class="screen">
     <div class="victory-rays"></div>
     <div id="finishSubtitle" style="font-size:1.8rem; font-weight:800; position:relative; z-index:2; text-shadow:0 0 15px rgba(255,230,0,0.6);">
@@ -350,7 +590,25 @@
     <div id="podium" class="podium"></div>
     <div class="finish-actions">
       <button id="nextRoundBtn" class="btn btn-pink">Наступний заїзд (ТОП-20)</button>
+      <button id="openLeaderboardBtn" class="btn btn-primary">📋 Таблиця лідерів</button>
       <button id="backLobbyBtn" class="btn btn-ghost">У лобі</button>
+    </div>
+  </div>
+
+  <!-- МОДАЛЬНЕ ВІКНО ТАБЛИЦІ ЛІДЕРІВ -->
+  <div id="leaderboardModal" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div id="leaderboardModalTitle" class="modal-title">Таблиця лідерів</div>
+        <button id="closeLeaderboardBtn" class="modal-close" aria-label="Закрити">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="leaderboardList"></div>
+        <div id="mvpSection" class="mvp-section" style="display:none;">
+          <div class="mvp-section-title">⭐ MVP кожної команди (вклад)</div>
+          <div id="mvpList"></div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -372,8 +630,11 @@
     })();
 
     const socket = io();
+    let currentMode = 'solo';
+    let currentTeams = [];
     let currentPlayers = [];
     let selectedDuration = 60;
+    let selectedTeamCount = 4;
 
     function showScreen(id) {
       document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
@@ -398,30 +659,83 @@
 
     socket.on('host:authSuccess', () => {
       document.getElementById('authError').textContent = '';
-      showScreen('welcomeScreen');
+      showScreen('libraryWelcomeScreen');
     });
     socket.on('host:authError', ({ message }) => {
       document.getElementById('authError').textContent = message;
     });
 
-    document.getElementById('createLobbyBtn').onclick = () => {
-      document.getElementById('teamNotice').textContent = '';
-      socket.emit('host:createRoom');
+    // Навігація бібліотекою
+    document.getElementById('enterLibraryBtn').onclick = () => {
+      document.getElementById('libraryNotice').textContent = '';
+      showScreen('libraryMenuScreen');
+    };
+    document.getElementById('openLoudRaceCard').onclick = () => {
+      document.getElementById('libraryNotice').textContent = '';
+      showScreen('welcomeScreen');
+    };
+    document.getElementById('openLaserTunnelCard').onclick = () => {
+      document.getElementById('libraryNotice').textContent = '«Лазерний тунель / Неонове караоке» у розробці — скоро буде!';
+    };
+    document.getElementById('backToLibraryBtn').onclick = () => {
+      showScreen('libraryMenuScreen');
     };
 
+    // Соло режим
+    document.getElementById('createLobbyBtn').onclick = () => {
+      socket.emit('host:createRoom', { mode: 'solo' });
+    };
+
+    // Налаштування командного режиму
+    function renderTeamSetup() {
+      const pillsEl = document.getElementById('teamCountPills');
+      pillsEl.innerHTML = [2, 3, 4, 5, 6, 7, 8].map(num => `
+        <button class="team-count-btn ${num === selectedTeamCount ? 'active' : ''}" data-count="${num}">${num}</button>
+      `).join('');
+
+      pillsEl.querySelectorAll('.team-count-btn').forEach(btn => {
+        btn.onclick = () => {
+          selectedTeamCount = Number(btn.dataset.count);
+          renderTeamSetup();
+        };
+      });
+
+      const namesEl = document.getElementById('teamNamesGrid');
+      const prevValues = Array.from(namesEl.querySelectorAll('.team-name-input')).map(i => i.value);
+      namesEl.innerHTML = Array.from({ length: selectedTeamCount }, (_, idx) => `
+        <input class="team-name-input" maxlength="20" placeholder="Команда ${idx + 1}" value="${prevValues[idx] || ''}" />
+      `).join('');
+    }
+
     document.getElementById('teamModeBtn').onclick = () => {
-      document.getElementById('teamNotice').textContent = 'Командний турнір у розробці — скоро буде!';
+      renderTeamSetup();
+      showScreen('teamSetupScreen');
+    };
+    document.getElementById('backFromTeamSetupBtn').onclick = () => {
+      showScreen('welcomeScreen');
+    };
+    document.getElementById('createTeamLobbyBtn').onclick = () => {
+      const inputs = Array.from(document.querySelectorAll('.team-name-input'));
+      const teamNames = inputs.map((inp, idx) => inp.value.trim() || `Команда ${idx + 1}`);
+      socket.emit('host:createRoom', { mode: 'team', teamNames });
     };
 
     document.getElementById('backHomeBtn').onclick = () => {
       showScreen('welcomeScreen');
     };
 
-    socket.on('host:roomCreated', ({ roomCode }) => {
+    socket.on('host:roomCreated', ({ roomCode, mode, teams }) => {
+      currentMode = mode || 'solo';
+      currentTeams = teams || [];
+      currentPlayers = [];
+
+      document.getElementById('lobbyTitle').textContent =
+        currentMode === 'team' ? 'КОМАНДНИЙ ТУРНІР' : 'ГУЧНІ ПЕРЕГОНИ';
       document.getElementById('roomCode').textContent = roomCode;
       const qrEl = document.getElementById('qrcode');
       qrEl.innerHTML = '';
       new QRCode(qrEl, { text: `${window.location.origin}/player.html`, width: 180, height: 180 });
+      renderLobbyPlayers();
       showScreen('lobbyScreen');
     });
 
@@ -436,23 +750,57 @@
     function renderLobbyPlayers() {
       document.getElementById('count').textContent = currentPlayers.length;
       document.getElementById('startBtn').disabled = currentPlayers.length === 0;
-      document.getElementById('playersGrid').innerHTML = currentPlayers.map(p => `
-        <div class="player-chip" style="border-color:${p.color}; box-shadow:0 0 12px ${p.color}33">
-          <div style="display:flex; justify-content:space-between;">
-            <span>${p.icon} ${p.name}</span>
-            <span id="lv-${p.id}">0%</span>
+      const grid = document.getElementById('playersGrid');
+
+      if (currentMode === 'team') {
+        grid.className = 'teams-lobby-grid';
+        grid.innerHTML = currentTeams.map(team => {
+          const members = [...currentPlayers].filter(p => p.teamId === team.id).reverse();
+          return `
+            <div class="team-lobby-box" style="border-color:${team.color}; box-shadow:0 0 14px ${team.color}28;">
+              <div class="team-lobby-header" style="color:${team.color};">
+                <span>${team.icon} ${team.name}</span>
+                <span>(${members.length})</span>
+              </div>
+              <div class="team-member-list">
+                ${members.length === 0
+                  ? `<div style="opacity:0.5; font-size:0.85rem; text-align:center; padding:8px 0;">Очікуємо гравців...</div>`
+                  : members.map(p => `
+                    <div class="player-chip" style="border-color:${team.color}88; padding:7px 10px;">
+                      <div style="display:flex; justify-content:space-between; font-size:0.9rem;">
+                        <span>${p.name}</span>
+                        <span id="lv-${p.id}">0%</span>
+                      </div>
+                      <div class="mini-bar-wrap" style="height:6px; margin-top:5px;">
+                        <div class="mini-bar" id="lb-${p.id}" style="background:${team.color}"></div>
+                      </div>
+                    </div>
+                  `).join('')}
+              </div>
+            </div>
+          `;
+        }).join('');
+      } else {
+        grid.className = 'players-grid';
+        const orderedPlayers = [...currentPlayers].reverse();
+        grid.innerHTML = orderedPlayers.map(p => `
+          <div class="player-chip" style="border-color:${p.color}; box-shadow:0 0 12px ${p.color}33">
+            <div style="display:flex; justify-content:space-between;">
+              <span>${p.icon} ${p.name}</span>
+              <span id="lv-${p.id}">0%</span>
+            </div>
+            <div class="mini-bar-wrap">
+              <div class="mini-bar" id="lb-${p.id}" style="background:${p.color}"></div>
+            </div>
           </div>
-          <div class="mini-bar-wrap">
-            <div class="mini-bar" id="lb-${p.id}" style="background:${p.color}"></div>
-          </div>
-        </div>
-      `).join('');
+        `).join('');
+      }
     }
 
-    function renderLanes(players) {
-      document.getElementById('lanesContainer').innerHTML = players.map(p => `
+    function renderLanes(items) {
+      document.getElementById('lanesContainer').innerHTML = items.map(p => `
         <div class="lane">
-          <div class="lane-name">${p.name}</div>
+          <div class="lane-name">${p.icon} ${p.name}</div>
           <div class="lane-road">
             <div class="lane-fill" id="rf-${p.id}" style="background:linear-gradient(90deg, ${p.color}99, ${p.color}); box-shadow:0 0 14px ${p.color}">
               ${p.icon}
@@ -488,14 +836,27 @@
       el.textContent = count;
     });
 
-    socket.on('race:started', ({ duration, round, players }) => {
+    socket.on('race:started', ({ mode, duration, round, players, teams }) => {
+      currentMode = mode || currentMode;
       currentPlayers = players || currentPlayers;
-      renderLanes(currentPlayers);
+      if (currentMode === 'team') {
+        currentTeams = teams || currentTeams;
+        renderLanes(currentTeams);
+      } else {
+        renderLanes(currentPlayers);
+      }
+
       document.getElementById('timerBox').textContent = formatTime(duration);
       const badge = document.getElementById('roundBadge');
-      if (round === 1) badge.textContent = 'РАУНД 1 • ВІДБІРКОВИЙ';
-      else if (round === 2) badge.textContent = 'РАУНД 2 • ПІВФІНАЛ (ТОП-20)';
-      else badge.textContent = 'РАУНД 3 • ФІНАЛ (ТОП-5)';
+      if (currentMode === 'team') {
+        if (round === 1) badge.textContent = 'КОМАНДНИЙ РАУНД 1 • ВІДБІРКОВИЙ';
+        else if (round === 2) badge.textContent = 'КОМАНДНИЙ РАУНД 2 • ПІВФІНАЛ';
+        else badge.textContent = 'КОМАНДНИЙ РАУНД 3 • ФІНАЛ';
+      } else {
+        if (round === 1) badge.textContent = 'РАУНД 1 • ВІДБІРКОВИЙ';
+        else if (round === 2) badge.textContent = 'РАУНД 2 • ПІВФІНАЛ (ТОП-20)';
+        else badge.textContent = 'РАУНД 3 • ФІНАЛ (ТОП-5)';
+      }
       showScreen('raceScreen');
     });
 
@@ -504,35 +865,62 @@
     });
 
     socket.on('host:raceUpdate', ({ id, progress, ranking }) => {
-  const fill = document.getElementById(`rf-${id}`);
-  const pct = document.getElementById(`rp-${id}`);
-  if (fill) fill.style.width = `${Math.min(100, progress)}%`;
-  if (pct) pct.textContent = `${Math.round(progress)}%`;
+      const fill = document.getElementById(`rf-${id}`);
+      const pct = document.getElementById(`rp-${id}`);
+      if (fill) fill.style.width = `${Math.min(100, progress)}%`;
+      if (pct) pct.textContent = `${Math.round(progress)}%`;
 
-  // Сортуємо доріжки: хто попереду — той на горі!
-  if (ranking) {
-    ranking.forEach((p, index) => {
-      const row = document.getElementById(`rf-${p.id}`)?.closest('.lane');
-      if (row) row.style.order = index;
+      if (ranking) {
+        ranking.forEach((p, index) => {
+          const row = document.getElementById(`rf-${p.id}`)?.closest('.lane');
+          if (row) row.style.order = index;
+        });
+      }
     });
-  }
-});
 
-    socket.on('race:finished', ({ ranking, round }) => {
+    socket.on('host:teamRaceUpdate', ({ ranking }) => {
+      if (!ranking) return;
+      ranking.forEach((t, index) => {
+        const fill = document.getElementById(`rf-${t.id}`);
+        const pct = document.getElementById(`rp-${t.id}`);
+        if (fill) fill.style.width = `${Math.min(100, t.progress)}%`;
+        if (pct) pct.textContent = `${Math.round(t.progress)}%`;
+        const row = fill?.closest('.lane');
+        if (row) row.style.order = index;
+      });
+    });
+
+    const leaderboardModal = document.getElementById('leaderboardModal');
+    document.getElementById('openLeaderboardBtn').onclick = () => {
+      leaderboardModal.classList.add('open');
+    };
+    document.getElementById('closeLeaderboardBtn').onclick = () => {
+      leaderboardModal.classList.remove('open');
+    };
+    leaderboardModal.onclick = (e) => {
+      if (e.target === leaderboardModal) leaderboardModal.classList.remove('open');
+    };
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') leaderboardModal.classList.remove('open');
+    });
+
+    socket.on('race:finished', ({ mode, ranking, teamMvps, round }) => {
+      leaderboardModal.classList.remove('open');
       showScreen('finishScreen');
       const sub = document.getElementById('finishSubtitle');
       const nextBtn = document.getElementById('nextRoundBtn');
+      const isTeam = mode === 'team';
 
       if (round === 1) {
-        sub.textContent = '🏆 ПІДСУМКИ 1 ЗАЇЗДУ 🏆';
-        nextBtn.textContent = 'Наступний заїзд (ТОП-20)';
+        sub.textContent = isTeam ? '🏆 ПІДСУМКИ 1 КОМАНДНОГО ЗАЇЗДУ 🏆' : '🏆 ПІДСУМКИ 1 ЗАЇЗДУ 🏆';
+        nextBtn.textContent = isTeam ? 'Наступний заїзд (Півфінал)' : 'Наступний заїзд (ТОП-20)';
         nextBtn.style.display = 'block';
       } else if (round === 2) {
         sub.textContent = '🔥 ПІДСУМКИ ПІВФІНАЛУ 🔥';
-        nextBtn.textContent = 'Фінальний заїзд (ТОП-5)';
+        nextBtn.textContent = isTeam ? 'Фінальний заїзд команд' : 'Фінальний заїзд (ТОП-5)';
         nextBtn.style.display = 'block';
       } else {
-        sub.textContent = '👑 ЧЕМПІОН ТУРНІРУ 👑';
+        sub.textContent = isTeam ? '👑 КОМАНДА-ЧЕМПІОН 👑' : '👑 ЧЕМПІОН ТУРНІРУ 👑';
         nextBtn.style.display = 'none';
       }
 
@@ -562,12 +950,63 @@
       }
       podiumEl.innerHTML = html;
 
+      // Модалка таблиці лідерів
+      const modalTitle = document.getElementById('leaderboardModalTitle');
+      if (isTeam) {
+        if (round === 1) modalTitle.textContent = `Команди • 1 заїзд (${ranking.length})`;
+        else if (round === 2) modalTitle.textContent = `Команди • Півфінал (${ranking.length})`;
+        else modalTitle.textContent = `Команди • Фінал (${ranking.length})`;
+      } else {
+        if (round === 1) modalTitle.textContent = `Таблиця лідерів • 1 заїзд (${ranking.length})`;
+        else if (round === 2) modalTitle.textContent = `Таблиця лідерів • Півфінал (ТОП-${ranking.length})`;
+        else modalTitle.textContent = `Таблиця лідерів • Фінал (ТОП-${ranking.length})`;
+      }
+
+      const lbList = document.getElementById('leaderboardList');
+      lbList.innerHTML = ranking.map((p, idx) => {
+        const place = idx + 1;
+        const topClass = place <= 3 ? `top-${place}` : '';
+        const medal = place === 1 ? '🥇' : place === 2 ? '🥈' : place === 3 ? '🥉' : `#${place}`;
+        return `
+          <div class="lb-row ${topClass}">
+            <div class="lb-place">${medal}</div>
+            <div class="lb-name">${p.icon} ${p.name}</div>
+            <div class="lb-pct">${Math.round(p.progress)}%</div>
+          </div>
+        `;
+      }).join('');
+
+      // Блок MVP для командного режиму
+      const mvpSection = document.getElementById('mvpSection');
+      const mvpList = document.getElementById('mvpList');
+      if (isTeam && Array.isArray(teamMvps) && teamMvps.length > 0) {
+        mvpSection.style.display = 'block';
+        mvpList.innerHTML = teamMvps.map(m => `
+          <div class="mvp-row" style="border-color:${m.teamColor}55;">
+            <div>
+              <div class="mvp-team" style="color:${m.teamColor};">${m.teamIcon} ${m.teamName}</div>
+              <div class="mvp-player">Найкращий: ${m.mvpName}</div>
+            </div>
+            <div class="mvp-pct">вклад ${m.contributionPct}%</div>
+          </div>
+        `).join('');
+      } else {
+        mvpSection.style.display = 'none';
+        mvpList.innerHTML = '';
+      }
+
       confetti({ particleCount: 120, angle: 60, spread: 70, origin: { x: 0, y: 0.65 } });
       confetti({ particleCount: 120, angle: 120, spread: 70, origin: { x: 1, y: 0.65 } });
     });
 
-    document.getElementById('nextRoundBtn').onclick = () => socket.emit('host:nextRound');
-    document.getElementById('backLobbyBtn').onclick = () => socket.emit('host:backToLobby');
+    document.getElementById('nextRoundBtn').onclick = () => {
+      leaderboardModal.classList.remove('open');
+      socket.emit('host:nextRound');
+    };
+    document.getElementById('backLobbyBtn').onclick = () => {
+      leaderboardModal.classList.remove('open');
+      socket.emit('host:backToLobby');
+    };
     socket.on('race:resetToLobby', () => showScreen('lobbyScreen'));
   </script>
 </body>
