@@ -1,5 +1,6 @@
 const express = require('express');
 const http = require('http');
+const fs = require('fs');
 const { Server } = require('socket.io');
 const path = require('path');
 
@@ -8,11 +9,138 @@ const server = http.createServer(app);
 const io = new Server(server);
 
 const HOST_PASSWORD = process.env.HOST_PASSWORD || 'Nakonechnyi2026!';
+const DATA_DIR = path.join(__dirname, 'data');
+const SONGS_DIR = path.join(__dirname, 'public', 'songs');
+const SONGS_FILE = path.join(DATA_DIR, 'songs.json');
+
+// Автоматично створюємо папки, якщо їх ще немає
+if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+if (!fs.existsSync(SONGS_DIR)) fs.mkdirSync(SONGS_DIR, { recursive: true });
 
 app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.json({ limit: '25mb' }));
 
 app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'host.html'));
+});
+
+function readSongs() {
+  if (!fs.existsSync(SONGS_FILE)) return [];
+  const raw = fs.readFileSync(SONGS_FILE, 'utf8');
+  const parsed = JSON.parse(raw);
+  return Array.isArray(parsed) ? parsed : [];
+}
+
+function writeSongs(songs) {
+  fs.writeFileSync(SONGS_FILE, JSON.stringify(songs, null, 2), 'utf8');
+}
+
+function parseLrcText(lrcText, fallbackDuration = 60) {
+  if (!lrcText || !String(lrcText).trim()) return [];
+  const lines = String(lrcText).split(/\r?\n/);
+  const timed = [];
+  const plain = [];
+  const timeRegex = /\[(\d{1,2}):(\d{2})(?:[.,](\d{1,3}))?\]/g;
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) continue;
+
+    const matches = [...trimmed.matchAll(timeRegex)];
+    if (matches.length > 0) {
+      const text = trimmed.replace(timeRegex, '').trim();
+      if (!text) continue;
+      for (const m of matches) {
+        const min = Number(m[1]);
+        const sec = Number(m[2]);
+        const fracRaw = m[3] || '0';
+        const frac = Number(fracRaw) / Math.pow(10, fracRaw.length);
+        timed.push({ time: +(min * 60 + sec + frac).toFixed(2), text });
+      }
+    } else {
+      plain.push(trimmed);
+    }
+  }
+
+  if (timed.length > 0) {
+    return timed.sort((a, b) => a.time - b.time);
+  }
+
+  // Якщо вставили звичайний текст без таймкодів — розбиваємо рівномірно
+  if (plain.length > 0) {
+    const step = Math.max(2, Number(fallbackDuration || 60) / plain.length);
+    return plain.map((text, idx) => ({
+      time: +(idx * step).toFixed(2),
+      text
+    }));
+  }
+
+  return [];
+}
+
+// API: отримати каталог пісень
+app.get('/api/songs', (req, res) => {
+  try {
+    return res.json(readSongs());
+  } catch (err) {
+    console.error('Помилка читання songs.json:', err.message);
+    return res.status(500).json({ error: 'Не вдалося прочитати каталог пісень.' });
+  }
+});
+
+// API: додати нову пісню (з MP3/WAV/OGG або без нього + LRC-текст)
+app.post('/api/songs', (req, res) => {
+  try {
+    const {
+      title,
+      artist,
+      speed = 220,
+      duration = 60,
+      lrcText = '',
+      audioBase64 = '',
+      audioFilename = ''
+    } = req.body || {};
+
+    const cleanTitle = String(title || '').trim();
+    if (!cleanTitle) {
+      return res.status(400).json({ error: 'Вкажи назву пісні!' });
+    }
+
+    const cleanArtist = String(artist || '').trim() || 'Невідомий виконавець';
+    const safeId = `song-${Date.now()}`;
+    let audioUrl = '';
+
+    if (audioBase64 && String(audioBase64).includes(',')) {
+      const base64Data = String(audioBase64).split(',')[1];
+      const extMatch = String(audioFilename || '').toLowerCase().match(/\.(mp3|wav|ogg|m4a)$/);
+      const ext = extMatch ? extMatch[1] : 'mp3';
+      const fileName = `${safeId}.${ext}`;
+      const filePath = path.join(SONGS_DIR, fileName);
+      fs.writeFileSync(filePath, Buffer.from(base64Data, 'base64'));
+      audioUrl = `/songs/${fileName}`;
+    }
+
+    const cleanDuration = Math.max(10, Number(duration) || 60);
+    const newSong = {
+      id: safeId,
+      title: cleanTitle,
+      artist: cleanArtist,
+      audioUrl,
+      duration: cleanDuration,
+      speed: Math.max(140, Math.min(360, Number(speed) || 220)),
+      lyrics: parseLrcText(lrcText, cleanDuration)
+    };
+
+    const songs = readSongs();
+    songs.push(newSong);
+    writeSongs(songs);
+
+    console.log(`[songs] + "${cleanTitle}" — ${cleanArtist}${audioUrl ? ` (${audioUrl})` : ''}`);
+    return res.status(201).json({ song: newSong });
+  } catch (err) {
+    console.error('Помилка збереження пісні:', err.message);
+    return res.status(500).json({ error: 'Не вдалося зберегти пісню на сервері.' });
+  }
 });
 
 const rooms = {};
@@ -192,7 +320,6 @@ function launchCountdown(roomCode, duration) {
           const ranking = getSortedTeams(room);
           io.to(room.hostId).emit('host:teamRaceUpdate', { ranking });
 
-          // Відправляємо кожному гравцю місце його команди та особистий вклад у команді
           Object.values(room.players).forEach(p => {
             const teamPlace = ranking.findIndex(t => t.id === p.teamId) + 1;
             const team = room.activeTeams[p.teamId];
@@ -309,7 +436,6 @@ io.on('connection', (socket) => {
       return socket.emit('player:error', { message: 'Гонка вже почалася! Зачекай наступний турнір.' });
     }
 
-    // Якщо кімната командна, а гравець новий і ще не обрав команду
     if (room.mode === 'team' && !existing && (!teamId || !room.teams[teamId])) {
       return socket.emit('player:selectTeam', {
         roomCode: code,
@@ -361,7 +487,6 @@ io.on('connection', (socket) => {
     io.to(room.hostId).emit('host:playersUpdated', Object.values(room.players));
   });
 
-  // 1-й заїзд турніру
   socket.on('host:startRace', ({ duration = 60 } = {}) => {
     const { role, roomCode } = socket.data || {};
     if (role !== 'host' || !rooms[roomCode]) return;
@@ -378,7 +503,6 @@ io.on('connection', (socket) => {
     launchCountdown(roomCode, dur);
   });
 
-  // Наступний раунд турніру
   socket.on('host:nextRound', () => {
     const { role, roomCode } = socket.data || {};
     if (role !== 'host' || !rooms[roomCode]) return;
@@ -446,7 +570,6 @@ io.on('connection', (socket) => {
     launchCountdown(roomCode, dur);
   });
 
-  // Повернення в лобі
   socket.on('host:backToLobby', () => {
     const { role, roomCode } = socket.data || {};
     if (role !== 'host' || !rooms[roomCode]) return;

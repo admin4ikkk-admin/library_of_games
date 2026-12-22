@@ -500,10 +500,10 @@
         <div class="game-card-title">Гучні Перегони</div>
       </div>
 
-      <div id="openLaserTunnelCard" class="game-card disabled">
+      <div id="openLaserTunnelCard" class="game-card">
         <div class="game-card-icon">🎵</div>
-        <span class="game-badge badge-soon">У розробці</span>
-        <div class="game-card-title">Лазерний тунель / Неонове караоке</div>
+        <span class="game-badge badge-ready">Готово</span>
+        <div class="game-card-title">Лазерний тунель</div>
       </div>
     </div>
     <div id="libraryNotice" class="error-text" style="color:#ffd166; margin-top:16px;"></div>
@@ -630,6 +630,9 @@
     })();
 
     const socket = io();
+    const AUTH_STORAGE_KEY = 'host_session_pass';
+    let isAutoAuth = false;
+
     let currentMode = 'solo';
     let currentTeams = [];
     let currentPlayers = [];
@@ -652,17 +655,44 @@
     };
 
     function submitPassword() {
-      socket.emit('host:auth', document.getElementById('authPassword').value);
+      isAutoAuth = false;
+      const pass = document.getElementById('authPassword').value;
+      socket.emit('host:auth', pass);
     }
     document.getElementById('authBtn').onclick = submitPassword;
     document.getElementById('authPassword').onkeydown = (e) => { if (e.key === 'Enter') submitPassword(); };
 
-    socket.on('host:authSuccess', () => {
-      document.getElementById('authError').textContent = '';
-      showScreen('libraryWelcomeScreen');
+    // Автоматичне відновлення сесії при перезавантаженні або поверненні з інших ігор
+    socket.on('connect', () => {
+      const savedPass = sessionStorage.getItem(AUTH_STORAGE_KEY);
+      if (savedPass) {
+        isAutoAuth = true;
+        socket.emit('host:auth', savedPass);
+      }
     });
+
+    socket.on('host:authSuccess', () => {
+      const enteredPass = document.getElementById('authPassword').value;
+      if (enteredPass) {
+        sessionStorage.setItem(AUTH_STORAGE_KEY, enteredPass);
+      }
+      document.getElementById('authError').textContent = '';
+
+      // Якщо ми вже на якомусь екрані гри — не скидаємо користувача назад у меню
+      const onAuthScreen = document.getElementById('authScreen').classList.contains('active');
+      if (onAuthScreen) {
+        showScreen(isAutoAuth ? 'libraryMenuScreen' : 'libraryWelcomeScreen');
+      }
+      isAutoAuth = false;
+    });
+
     socket.on('host:authError', ({ message }) => {
-      document.getElementById('authError').textContent = message;
+      sessionStorage.removeItem(AUTH_STORAGE_KEY);
+      if (!isAutoAuth) {
+        document.getElementById('authError').textContent = message;
+      }
+      isAutoAuth = false;
+      showScreen('authScreen');
     });
 
     // Навігація бібліотекою
@@ -675,7 +705,7 @@
       showScreen('welcomeScreen');
     };
     document.getElementById('openLaserTunnelCard').onclick = () => {
-      document.getElementById('libraryNotice').textContent = '«Лазерний тунель / Неонове караоке» у розробці — скоро буде!';
+      window.location.href = '/tunnel.html';
     };
     document.getElementById('backToLibraryBtn').onclick = () => {
       showScreen('libraryMenuScreen');

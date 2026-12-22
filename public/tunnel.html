@@ -1,0 +1,1147 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Лазерний тунель</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      height: 100vh;
+      overflow: hidden;
+      color: #fff;
+      background: linear-gradient(-45deg, #020024, #090979, #001d3d, #020024);
+      background-size: 400% 400%;
+      animation: bgFlow 16s ease infinite;
+      display: flex;
+      flex-direction: column;
+    }
+    @keyframes bgFlow {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    /* Верхня панель керування */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 18px;
+      background: rgba(8, 18, 42, 0.88);
+      border-bottom: 1px solid rgba(0, 243, 255, 0.28);
+      backdrop-filter: blur(10px);
+      z-index: 10;
+      flex-wrap: wrap;
+    }
+    .topbar-left, .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .title-badge {
+      font-weight: 900;
+      font-size: 1rem;
+      letter-spacing: 1px;
+      color: #00f3ff;
+      text-shadow: 0 0 12px rgba(0, 243, 255, 0.65);
+    }
+    .btn {
+      padding: 8px 14px;
+      border: none;
+      border-radius: 10px;
+      font-weight: 800;
+      font-size: 0.88rem;
+      cursor: pointer;
+      transition: transform 0.1s ease, opacity 0.15s ease;
+      white-space: nowrap;
+    }
+    .btn:active { transform: scale(0.96); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary {
+      background: linear-gradient(90deg, #00f3ff, #00b4d8);
+      color: #020024;
+      box-shadow: 0 0 14px rgba(0, 243, 255, 0.45);
+    }
+    .btn-pink {
+      background: linear-gradient(90deg, #ff007f, #ff5c8a);
+      color: #fff;
+      box-shadow: 0 0 14px rgba(255, 0, 127, 0.4);
+    }
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+    .ctrl-select {
+      padding: 7px 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(0, 243, 255, 0.4);
+      background: rgba(2, 10, 30, 0.92);
+      color: #fff;
+      font-size: 0.84rem;
+      max-width: 210px;
+      outline: none;
+    }
+
+    /* Статистика */
+    .hud-stats {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .stat-pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(0, 243, 255, 0.35);
+      font-weight: 800;
+      font-size: 0.86rem;
+    }
+    .stat-pill span { color: #ffe600; }
+
+    /* Панель калібрування */
+    .calib-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      padding: 6px 18px;
+      background: rgba(4, 10, 28, 0.75);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 0.82rem;
+      flex-wrap: wrap;
+      z-index: 9;
+    }
+    .calib-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .calib-item label { opacity: 0.85; font-weight: 700; }
+    .calib-item input[type="range"] {
+      width: 100px;
+      accent-color: #00f3ff;
+      cursor: pointer;
+    }
+    .vol-meter-wrap {
+      width: 110px;
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+      border: 1px solid rgba(0, 243, 255, 0.3);
+    }
+    .vol-meter-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #00f3ff, #39ff14, #ffe600, #ff007f);
+      transition: width 0.06s linear;
+    }
+
+    /* Прогрес-бар пісні */
+    .song-progress-wrap {
+      height: 4px;
+      width: 100%;
+      background: rgba(255, 255, 255, 0.08);
+      z-index: 9;
+    }
+    .song-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #00f3ff, #ff007f);
+      transition: width 0.1s linear;
+    }
+
+    /* Ігрова зона тунелю */
+    .tunnel-stage {
+      position: relative;
+      flex: 1;
+      min-height: 240px;
+      width: 100%;
+      overflow: hidden;
+    }
+    canvas#tunnelCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .stage-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(2, 0, 36, 0.6);
+      backdrop-filter: blur(5px);
+      z-index: 5;
+      text-align: center;
+      padding: 20px;
+    }
+    .stage-overlay.hidden { display: none; }
+    .overlay-title {
+      font-size: 2.5rem;
+      font-weight: 900;
+      letter-spacing: 2px;
+      text-shadow: 0 0 24px rgba(0, 243, 255, 0.85);
+      margin-bottom: 10px;
+    }
+    .overlay-sub {
+      font-size: 1.05rem;
+      opacity: 0.9;
+      max-width: 560px;
+      margin-bottom: 18px;
+      line-height: 1.45;
+    }
+    .overlay-actions {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .result-score {
+      font-size: 4rem;
+      font-weight: 900;
+      color: #ffe600;
+      text-shadow: 0 0 28px rgba(255, 230, 0, 0.75);
+      margin-bottom: 6px;
+    }
+    .error-msg {
+      color: #ff5c8a;
+      font-weight: 700;
+      margin-top: 10px;
+      font-size: 0.9rem;
+    }
+
+    /* Нижня зона караоке (2 рядки) */
+    .karaoke-zone {
+      height: 160px;
+      background: rgba(3, 8, 22, 0.95);
+      border-top: 2px solid rgba(0, 243, 255, 0.35);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 12px 24px;
+      text-align: center;
+      z-index: 10;
+    }
+    .karaoke-meta {
+      font-size: 0.76rem;
+      font-weight: 800;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      color: #ffd166;
+      opacity: 0.9;
+    }
+    .karaoke-line-active {
+      font-size: 2.1rem;
+      font-weight: 900;
+      color: #fff;
+      text-shadow: 0 0 18px rgba(0, 243, 255, 0.75);
+      letter-spacing: 0.4px;
+      min-height: 2.5rem;
+      transition: opacity 0.15s ease;
+    }
+    .karaoke-line-next {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: rgba(255, 255, 255, 0.45);
+      min-height: 1.6rem;
+    }
+
+    /* Модальне вікно «+ Додати пісню» */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(2, 0, 36, 0.72);
+      backdrop-filter: blur(6px);
+    }
+    .modal-overlay.open { display: flex; }
+    .modal-card {
+      width: 100%;
+      max-width: 540px;
+      max-height: 88vh;
+      display: flex;
+      flex-direction: column;
+      background: rgba(8, 18, 42, 0.97);
+      border: 1px solid rgba(0, 243, 255, 0.5);
+      box-shadow: 0 0 40px rgba(0, 243, 255, 0.25);
+      border-radius: 22px;
+      overflow: hidden;
+    }
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 20px;
+      border-bottom: 1px solid rgba(0, 243, 255, 0.22);
+    }
+    .modal-title {
+      font-size: 1.05rem;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      color: #00f3ff;
+      text-transform: uppercase;
+    }
+    .modal-close {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      font-size: 1.35rem;
+      cursor: pointer;
+    }
+    .modal-close:hover { background: rgba(255, 0, 127, 0.3); border-color: #ff007f; }
+    .modal-body {
+      padding: 16px 20px 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .form-group label {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: rgba(255, 255, 255, 0.8);
+    }
+    .form-input, .form-textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(0, 243, 255, 0.35);
+      background: rgba(255, 255, 255, 0.06);
+      color: #fff;
+      font-size: 0.92rem;
+      outline: none;
+    }
+    .form-textarea {
+      min-height: 120px;
+      resize: vertical;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 0.84rem;
+      line-height: 1.4;
+    }
+    .form-hint {
+      font-size: 0.76rem;
+      opacity: 0.68;
+      line-height: 1.35;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ВЕРХНЯ ПАНЕЛЬ -->
+  <div class="topbar">
+    <div class="topbar-left">
+      <button id="backBtn" class="btn btn-ghost">← Назад</button>
+      <div class="title-badge">🎵 ТУНЕЛЬ</div>
+      <select id="songSelect" class="ctrl-select" title="Обери пісню">
+        <option value="">Завантаження пісень...</option>
+      </select>
+      <button id="openAddSongBtn" class="btn btn-ghost">+ Додати пісню</button>
+      <select id="micSelect" class="ctrl-select" title="Обери мікрофон / аудіовхід">
+        <option value="">Мікрофон за замовчуванням</option>
+      </select>
+      <button id="connectMicBtn" class="btn btn-primary">🎤 Підключити мікрофон</button>
+    </div>
+
+    <div class="hud-stats">
+      <div class="stat-pill">Час: <span id="timeVal">0:00</span></div>
+      <div class="stat-pill">Чистий політ: <span id="accuracyVal">100%</span></div>
+      <div class="stat-pill">Бали: <span id="scoreVal">0</span></div>
+    </div>
+
+    <div class="topbar-right">
+      <button id="startPauseBtn" class="btn btn-pink" disabled>▶ Старт</button>
+      <button id="resetBtn" class="btn btn-ghost" disabled>↺ Скинути</button>
+      <button id="fullscreenBtn" class="btn btn-ghost">⛶</button>
+    </div>
+  </div>
+
+  <!-- ПАНЕЛЬ КАЛІБРУВАННЯ -->
+  <div class="calib-bar">
+    <div class="calib-item">
+      <label for="gainSlider">Чутливість:</label>
+      <input id="gainSlider" type="range" min="0.5" max="4.0" step="0.1" value="1.8">
+      <span id="gainLabel">1.8×</span>
+    </div>
+    <div class="calib-item">
+      <label for="gateSlider">Поріг тиші:</label>
+      <input id="gateSlider" type="range" min="0" max="40" step="1" value="10">
+      <span id="gateLabel">10%</span>
+    </div>
+    <div class="calib-item">
+      <label for="speedSlider">Швидкість:</label>
+      <input id="speedSlider" type="range" min="140" max="360" step="10" value="220">
+      <span id="speedLabel">220</span>
+    </div>
+    <div class="calib-item">
+      <label>Сигнал:</label>
+      <div class="vol-meter-wrap"><div id="volMeterFill" class="vol-meter-fill"></div></div>
+      <span id="volPctLabel" style="min-width:34px; font-weight:800; color:#00f3ff;">0%</span>
+    </div>
+  </div>
+
+  <div class="song-progress-wrap">
+    <div id="songProgressFill" class="song-progress-fill"></div>
+  </div>
+
+  <!-- СЦЕНА ТУНЕЛЮ -->
+  <div class="tunnel-stage" id="stage">
+    <canvas id="tunnelCanvas"></canvas>
+    <div id="stageOverlay" class="stage-overlay">
+      <div id="overlayTitle" class="overlay-title">ЛАЗЕРНИЙ ТУНЕЛЬ</div>
+      <div id="overlaySub" class="overlay-sub">
+        Обери пісню, натисни <b>«Підключити мікрофон»</b> (можна вибрати вхід USB-карти або пульта) та тисни <b>«Старт»</b>.
+      </div>
+      <div id="overlayActions" class="overlay-actions"></div>
+      <div id="overlayError" class="error-msg"></div>
+    </div>
+  </div>
+
+  <!-- НИЖНЯ ЗОНА КАРАОКЕ (2 РЯДКИ) -->
+  <div class="karaoke-zone">
+    <div id="karaokeMeta" class="karaoke-meta">Оберіть пісню зверху</div>
+    <div id="karaokeActive" class="karaoke-line-active">—</div>
+    <div id="karaokeNext" class="karaoke-line-next"></div>
+  </div>
+
+  <!-- МОДАЛЬНЕ ВІКНО ДОДАВАННЯ ПІСНІ -->
+  <div id="addSongModal" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title">+ Додати нову пісню</div>
+        <button id="closeAddSongBtn" class="modal-close" aria-label="Закрити">&times;</button>
+      </div>
+      <form id="addSongForm" class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="newTitle">Назва пісні *</label>
+            <input id="newTitle" class="form-input" required placeholder="Наприклад: Червона рута" />
+          </div>
+          <div class="form-group">
+            <label for="newArtist">Виконавець</label>
+            <input id="newArtist" class="form-input" placeholder="Володимир Івасюк" />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="newSpeed">Швидкість тунелю (140–360)</label>
+            <input id="newSpeed" type="number" class="form-input" min="140" max="360" value="220" />
+          </div>
+          <div class="form-group">
+            <label for="newDuration">Тривалість (сек, якщо без MP3)</label>
+            <input id="newDuration" type="number" class="form-input" min="10" max="600" value="60" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="newAudioFile">Мінусовка (.mp3, .wav, .ogg, .m4a — необов'язково)</label>
+          <input id="newAudioFile" type="file" accept=".mp3,.wav,.ogg,.m4a,audio/*" class="form-input" />
+        </div>
+
+        <div class="form-group">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <label for="newLrcText">Текст пісні (формат LRC)</label>
+            <label for="newLrcFile" style="color:#00f3ff; cursor:pointer; font-size:0.78rem;">Завантажити .lrc</label>
+            <input id="newLrcFile" type="file" accept=".lrc,.txt" style="display:none;" />
+          </div>
+          <textarea id="newLrcText" class="form-textarea" placeholder="[00:05.00] Перший рядок пісні&#10;[00:10.50] Другий рядок пісні"></textarea>
+          <div class="form-hint">Можна вставити текст із таймкодами <code>[хв:сек.мс]</code> або звичайний текст (тоді він розподілиться рівномірно).</div>
+        </div>
+
+        <div id="addSongError" class="error-msg" style="margin-top:0;"></div>
+        <button id="saveSongBtn" type="submit" class="btn btn-primary" style="width:100%; padding:12px;">Зберегти пісню</button>
+      </form>
+    </div>
+  </div>
+
+  <audio id="songAudio" preload="auto"></audio>
+
+  <script>
+    const canvas = document.getElementById('tunnelCanvas');
+    const ctx = canvas.getContext('2d');
+    const stage = document.getElementById('stage');
+    const songAudio = document.getElementById('songAudio');
+
+    const songSelect = document.getElementById('songSelect');
+    const openAddSongBtn = document.getElementById('openAddSongBtn');
+    const addSongModal = document.getElementById('addSongModal');
+    const closeAddSongBtn = document.getElementById('closeAddSongBtn');
+    const addSongForm = document.getElementById('addSongForm');
+    const addSongError = document.getElementById('addSongError');
+    const saveSongBtn = document.getElementById('saveSongBtn');
+    const newLrcFile = document.getElementById('newLrcFile');
+    const newLrcText = document.getElementById('newLrcText');
+
+    const micSelect = document.getElementById('micSelect');
+    const connectMicBtn = document.getElementById('connectMicBtn');
+    const startPauseBtn = document.getElementById('startPauseBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const backBtn = document.getElementById('backBtn');
+    const fullscreenBtn = document.getElementById('fullscreenBtn');
+
+    const stageOverlay = document.getElementById('stageOverlay');
+    const overlayTitle = document.getElementById('overlayTitle');
+    const overlaySub = document.getElementById('overlaySub');
+    const overlayActions = document.getElementById('overlayActions');
+    const overlayError = document.getElementById('overlayError');
+
+    const gainSlider = document.getElementById('gainSlider');
+    const gainLabel = document.getElementById('gainLabel');
+    const gateSlider = document.getElementById('gateSlider');
+    const gateLabel = document.getElementById('gateLabel');
+    const speedSlider = document.getElementById('speedSlider');
+    const speedLabel = document.getElementById('speedLabel');
+    const volMeterFill = document.getElementById('volMeterFill');
+    const volPctLabel = document.getElementById('volPctLabel');
+    const songProgressFill = document.getElementById('songProgressFill');
+
+    const timeVal = document.getElementById('timeVal');
+    const accuracyVal = document.getElementById('accuracyVal');
+    const scoreVal = document.getElementById('scoreVal');
+    const karaokeMeta = document.getElementById('karaokeMeta');
+    const karaokeActive = document.getElementById('karaokeActive');
+    const karaokeNext = document.getElementById('karaokeNext');
+
+    const LEVELS = 5;
+    const MIN_GAP_LEVELS = 2;
+    const SEGMENT_WIDTH = 130;
+
+    let songs = [];
+    let currentSong = null;
+    let useAudioTrack = false;
+    let fallbackTime = 0;
+    let songEnded = false;
+
+    let audioCtx = null;
+    let analyser = null;
+    let mediaStream = null;
+    let timeDomainData = null;
+    let micReady = false;
+
+    let isRunning = false;
+    let lastTime = 0;
+    let scrollOffset = 0;
+    let segments = [];
+    let trail = [];
+
+    let ballLevel = 0.3;
+    let smoothedVol = 0;
+    let rawVolPct = 0;
+    let isColliding = false;
+    let shakeTime = 0;
+
+    let totalFrames = 0;
+    let cleanFrames = 0;
+    let score = 0;
+
+    function formatTime(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      return `${Math.floor(s / 60)}:${s % 60 < 10 ? '0' : ''}${s % 60}`;
+    }
+
+    function resizeCanvas() {
+      const rect = stage.getBoundingClientRect();
+      canvas.width = Math.max(300, Math.floor(rect.width));
+      canvas.height = Math.max(220, Math.floor(rect.height));
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    gainSlider.oninput = () => { gainLabel.textContent = `${Number(gainSlider.value).toFixed(1)}×`; };
+    gateSlider.oninput = () => { gateLabel.textContent = `${gateSlider.value}%`; };
+    speedSlider.oninput = () => { speedLabel.textContent = speedSlider.value; };
+
+    backBtn.onclick = () => { window.location.href = '/'; };
+    fullscreenBtn.onclick = () => {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+      else document.exitFullscreen().catch(() => {});
+    };
+
+    // Модалка додавання пісні
+    openAddSongBtn.onclick = () => {
+      if (isRunning) pauseGame();
+      addSongError.textContent = '';
+      addSongModal.classList.add('open');
+    };
+    closeAddSongBtn.onclick = () => addSongModal.classList.remove('open');
+    addSongModal.onclick = (e) => {
+      if (e.target === addSongModal) addSongModal.classList.remove('open');
+    };
+    newLrcFile.onchange = () => {
+      const file = newLrcFile.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => { newLrcText.value = String(reader.result || ''); };
+      reader.readAsText(file, 'UTF-8');
+    };
+
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Не вдалося прочитати аудіофайл'));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    addSongForm.onsubmit = async (e) => {
+      e.preventDefault();
+      addSongError.textContent = '';
+      saveSongBtn.disabled = true;
+      saveSongBtn.textContent = 'Збереження...';
+
+      try {
+        const audioFile = document.getElementById('newAudioFile').files[0];
+        let audioBase64 = '';
+        let audioFilename = '';
+
+        if (audioFile) {
+          if (audioFile.size > 18 * 1024 * 1024) {
+            throw new Error('Аудіофайл завеликий (максимум ~18 МБ).');
+          }
+          audioBase64 = await readFileAsDataUrl(audioFile);
+          audioFilename = audioFile.name;
+        }
+
+        const payload = {
+          title: document.getElementById('newTitle').value.trim(),
+          artist: document.getElementById('newArtist').value.trim(),
+          speed: Number(document.getElementById('newSpeed').value) || 220,
+          duration: Number(document.getElementById('newDuration').value) || 60,
+          lrcText: newLrcText.value,
+          audioBase64,
+          audioFilename
+        };
+
+        const res = await fetch('/api/songs', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Помилка збереження пісні');
+
+        addSongForm.reset();
+        addSongModal.classList.remove('open');
+        await loadSongs(data.song.id);
+      } catch (err) {
+        addSongError.textContent = err.message || 'Помилка збереження!';
+      } finally {
+        saveSongBtn.disabled = false;
+        saveSongBtn.textContent = 'Зберегти пісню';
+      }
+    };
+
+    // Завантаження каталогу пісень із сервера
+    async function loadSongs(preferredId = '') {
+      try {
+        const res = await fetch('/api/songs');
+        songs = await res.json();
+        songSelect.innerHTML = '';
+
+        if (!Array.isArray(songs) || songs.length === 0) {
+          songSelect.innerHTML = '<option value="">Немає пісень у songs.json</option>';
+          karaokeMeta.textContent = 'Натисни «+ Додати пісню» зверху';
+          return;
+        }
+
+        const targetId = preferredId && songs.some(s => s.id === preferredId)
+          ? preferredId
+          : songs[0].id;
+
+        songs.forEach((s) => {
+          const opt = document.createElement('option');
+          opt.value = s.id;
+          opt.textContent = `${s.title} — ${s.artist}`;
+          if (s.id === targetId) opt.selected = true;
+          songSelect.appendChild(opt);
+        });
+
+        selectSongById(targetId);
+      } catch (err) {
+        songSelect.innerHTML = '<option value="">Помилка завантаження</option>';
+      }
+    }
+
+    function selectSongById(id) {
+      currentSong = songs.find(s => s.id === id) || null;
+      if (!currentSong) return;
+
+      if (currentSong.speed) {
+        speedSlider.value = currentSong.speed;
+        speedLabel.textContent = currentSong.speed;
+      }
+
+      if (currentSong.audioUrl) {
+        useAudioTrack = true;
+        songAudio.src = currentSong.audioUrl;
+        songAudio.load();
+      } else {
+        useAudioTrack = false;
+        songAudio.pause();
+        songAudio.removeAttribute('src');
+      }
+
+      karaokeMeta.textContent = `${currentSong.title} • ${currentSong.artist}`;
+      resetGame();
+      updateKaraoke(0);
+    }
+
+    songSelect.onchange = () => {
+      selectSongById(songSelect.value);
+      overlayTitle.textContent = currentSong ? currentSong.title.toUpperCase() : 'НЕОНОВЕ КАРАОКЕ';
+      overlaySub.innerHTML = micReady
+        ? 'Натисни <b>«Старт»</b>, щоб запустити пісню й тунель.'
+        : 'Натисни <b>«Підключити мік»</b> та тисни <b>«Старт»</b>.';
+      overlayActions.innerHTML = '';
+      stageOverlay.classList.remove('hidden');
+    };
+
+    function getSongCurrentTime() {
+      if (useAudioTrack) return songAudio.currentTime || 0;
+      return fallbackTime;
+    }
+
+    function getSongTotalDuration() {
+      if (useAudioTrack && songAudio.duration && !isNaN(songAudio.duration)) {
+        return songAudio.duration;
+      }
+      return (currentSong && Number(currentSong.duration)) || 30;
+    }
+
+    function updateKaraoke(nowSec) {
+      if (!currentSong || !Array.isArray(currentSong.lyrics) || currentSong.lyrics.length === 0) {
+        karaokeActive.textContent = 'Текст для цієї пісні не додано';
+        karaokeNext.textContent = '';
+        return;
+      }
+
+      const lines = currentSong.lyrics;
+      let activeIdx = -1;
+      for (let i = 0; i < lines.length; i++) {
+        if (nowSec >= Number(lines[i].time)) {
+          activeIdx = i;
+        } else {
+          break;
+        }
+      }
+
+      if (activeIdx === -1) {
+        karaokeActive.textContent = 'Готуйся співати...';
+        karaokeNext.textContent = lines[0]?.text || '';
+      } else {
+        karaokeActive.textContent = lines[activeIdx]?.text || '';
+        karaokeNext.textContent = lines[activeIdx + 1]?.text || '';
+      }
+    }
+
+    function finishSong() {
+      if (songEnded) return;
+      songEnded = true;
+      isRunning = false;
+      if (useAudioTrack) songAudio.pause();
+      startPauseBtn.textContent = '▶ Старт';
+
+      const acc = totalFrames > 0 ? Math.round((cleanFrames / totalFrames) * 100) : 100;
+      let verdict = 'Непоганий старт!';
+      if (acc >= 85) verdict = '👑 СПРАВЖНЯ ЗІРКА!';
+      else if (acc >= 65) verdict = '🔥 ВОГОНЬ! Чудовий політ!';
+      else if (acc >= 45) verdict = '💪 Гарна спроба!';
+
+      overlayTitle.innerHTML = `<div class="result-score">${acc}%</div>${verdict}`;
+      overlaySub.innerHTML = `Пісня: <b>${currentSong ? currentSong.title : '—'}</b> • Бали: <b>${score}</b>`;
+      overlayActions.innerHTML = `
+        <button class="btn btn-primary" id="replaySongBtn">↺ Ще раз</button>
+      `;
+      document.getElementById('replaySongBtn').onclick = () => {
+        resetGame();
+        startGame();
+      };
+      stageOverlay.classList.remove('hidden');
+    }
+
+    songAudio.addEventListener('ended', finishSong);
+
+    function generateNextSegment(prev) {
+      if (!prev) return { top: 1, bottom: 4 };
+      const stepOptions = [-2, -1, 0, 1, 2];
+      let nextTop = prev.top;
+      let nextBottom = prev.bottom;
+
+      for (let attempt = 0; attempt < 15; attempt++) {
+        const dTop = stepOptions[Math.floor(Math.random() * stepOptions.length)];
+        const dBottom = stepOptions[Math.floor(Math.random() * stepOptions.length)];
+        const candTop = Math.max(0, Math.min(LEVELS - MIN_GAP_LEVELS, prev.top + dTop));
+        const candBottom = Math.max(candTop + MIN_GAP_LEVELS, Math.min(LEVELS, prev.bottom + dBottom));
+        if (candBottom - candTop >= MIN_GAP_LEVELS && candBottom - candTop <= 4) {
+          nextTop = candTop;
+          nextBottom = candBottom;
+          break;
+        }
+      }
+      return { top: nextTop, bottom: nextBottom };
+    }
+
+    function resetGame() {
+      isRunning = false;
+      songEnded = false;
+      fallbackTime = 0;
+      if (useAudioTrack) {
+        songAudio.pause();
+        songAudio.currentTime = 0;
+      }
+
+      scrollOffset = 0;
+      ballLevel = 0.35;
+      trail = [];
+      isColliding = false;
+      shakeTime = 0;
+      totalFrames = 0;
+      cleanFrames = 0;
+      score = 0;
+
+      timeVal.textContent = `0:00 / ${formatTime(getSongTotalDuration())}`;
+      songProgressFill.style.width = '0%';
+      accuracyVal.textContent = '100%';
+      scoreVal.textContent = '0';
+      startPauseBtn.textContent = '▶ Старт';
+
+      segments = [];
+      let prev = null;
+      const needed = Math.ceil(canvas.width / SEGMENT_WIDTH) + 6;
+      for (let i = 0; i < needed; i++) {
+        const seg = i < 3 ? { top: 1, bottom: 4 } : generateNextSegment(prev);
+        segments.push(seg);
+        prev = seg;
+      }
+      updateKaraoke(0);
+      drawScene();
+    }
+
+    function startGame() {
+      if (!micReady) return;
+      if (songEnded) resetGame();
+      isRunning = true;
+      startPauseBtn.textContent = '⏸ Пауза';
+      overlayActions.innerHTML = '';
+      stageOverlay.classList.add('hidden');
+      lastTime = performance.now();
+
+      if (useAudioTrack) {
+        songAudio.play().catch(() => {
+          overlayError.textContent = 'Не вдалося відтворити MP3. Перевір шлях до файлу!';
+        });
+      }
+    }
+
+    function pauseGame() {
+      isRunning = false;
+      if (useAudioTrack) songAudio.pause();
+      startPauseBtn.textContent = '▶ Продовжити';
+      overlayTitle.textContent = 'ПАУЗА';
+      overlaySub.innerHTML = 'Натисни <b>«Продовжити»</b> або <b>«Скинути»</b>.';
+      overlayActions.innerHTML = '';
+      stageOverlay.classList.remove('hidden');
+    }
+
+    async function refreshMicList(selectedId = '') {
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const audioInputs = devices.filter(d => d.kind === 'audioinput');
+        micSelect.innerHTML = '';
+        if (audioInputs.length === 0) {
+          micSelect.innerHTML = '<option value="">Мікрофон не знайдено</option>';
+          return;
+        }
+        audioInputs.forEach((dev, idx) => {
+          const opt = document.createElement('option');
+          opt.value = dev.deviceId;
+          opt.textContent = dev.label || `Аудіовхід #${idx + 1}`;
+          if (dev.deviceId === selectedId) opt.selected = true;
+          micSelect.appendChild(opt);
+        });
+      } catch (e) {
+        console.warn('Не вдалося отримати список мікрофонів:', e);
+      }
+    }
+
+    async function connectMic(deviceId = '') {
+      overlayError.textContent = '';
+      try {
+        if (mediaStream) mediaStream.getTracks().forEach(t => t.stop());
+        const constraints = {
+          audio: {
+            deviceId: deviceId ? { exact: deviceId } : undefined,
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false
+          }
+        };
+        mediaStream = await navigator.mediaDevices.getUserMedia(constraints);
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') await audioCtx.resume();
+
+        const source = audioCtx.createMediaStreamSource(mediaStream);
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 512;
+        source.connect(analyser);
+        timeDomainData = new Uint8Array(analyser.frequencyBinCount);
+
+        micReady = true;
+        startPauseBtn.disabled = false;
+        resetBtn.disabled = false;
+        connectMicBtn.textContent = '✅ Мікрофон активний';
+        connectMicBtn.classList.remove('btn-primary');
+        connectMicBtn.classList.add('btn-ghost');
+
+        const activeTrack = mediaStream.getAudioTracks()[0];
+        const activeId = activeTrack?.getSettings?.().deviceId || deviceId;
+        await refreshMicList(activeId);
+
+        overlaySub.innerHTML = 'Мікрофон підключено! Перевір сигнал угорі й натисни <b>«Старт»</b>.';
+      } catch (err) {
+        overlayError.textContent = 'Не вдалося відкрити мікрофон. Перевір дозвіл у браузері або кабель!';
+      }
+    }
+
+    connectMicBtn.onclick = () => connectMic(micSelect.value);
+    micSelect.onchange = () => { if (micReady) connectMic(micSelect.value); };
+
+    startPauseBtn.onclick = () => {
+      if (!micReady) return;
+      if (isRunning) pauseGame();
+      else startGame();
+    };
+
+    resetBtn.onclick = () => {
+      resetGame();
+      overlayTitle.textContent = currentSong ? currentSong.title.toUpperCase() : 'ГОТОВО';
+      overlaySub.innerHTML = 'Натисни <b>«Старт»</b>, щоб почати знову.';
+      overlayActions.innerHTML = '';
+      stageOverlay.classList.remove('hidden');
+    };
+
+    function sampleMicVolume() {
+      if (!micReady || !analyser || !timeDomainData) return 0;
+      analyser.getByteTimeDomainData(timeDomainData);
+      let sum = 0;
+      for (let i = 0; i < timeDomainData.length; i++) {
+        const v = (timeDomainData[i] - 128) / 128;
+        sum += v * v;
+      }
+      const rms = Math.sqrt(sum / timeDomainData.length);
+      const gain = Number(gainSlider.value);
+      const gate = Number(gateSlider.value);
+
+      let pct = Math.min(100, Math.round(rms * 240 * gain));
+      if (pct < gate) pct = 0;
+      return pct;
+    }
+
+    function getTunnelBoundsAtX(x) {
+      const worldX = x + scrollOffset;
+      const idx = Math.floor(worldX / SEGMENT_WIDTH);
+      const frac = (worldX - idx * SEGMENT_WIDTH) / SEGMENT_WIDTH;
+      const s0 = segments[Math.max(0, Math.min(segments.length - 1, idx))];
+      const s1 = segments[Math.max(0, Math.min(segments.length - 1, idx + 1))];
+
+      const t = frac * frac * (3 - 2 * frac);
+      const topLvl = s0.top + (s1.top - s0.top) * t;
+      const botLvl = s0.bottom + (s1.bottom - s0.bottom) * t;
+      const lvlHeight = canvas.height / LEVELS;
+
+      return {
+        topY: topLvl * lvlHeight,
+        bottomY: botLvl * lvlHeight
+      };
+    }
+
+    function drawScene() {
+      const w = canvas.width;
+      const h = canvas.height;
+      const lvlH = h / LEVELS;
+
+      ctx.save();
+      if (shakeTime > 0) {
+        ctx.translate((Math.random() - 0.5) * 10, (Math.random() - 0.5) * 10);
+      }
+      ctx.clearRect(-20, -20, w + 40, h + 40);
+
+      // Сітка 5 рівнів
+      ctx.lineWidth = 1;
+      for (let i = 1; i < LEVELS; i++) {
+        ctx.strokeStyle = 'rgba(0, 243, 255, 0.12)';
+        ctx.setLineDash([8, 8]);
+        ctx.beginPath();
+        ctx.moveTo(0, i * lvlH);
+        ctx.lineTo(w, i * lvlH);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+
+      const step = 12;
+      const topPoints = [];
+      const botPoints = [];
+      for (let x = 0; x <= w + step; x += step) {
+        const b = getTunnelBoundsAtX(x);
+        topPoints.push({ x, y: b.topY });
+        botPoints.push({ x, y: b.bottomY });
+      }
+
+      // Затемнення заборонених зон
+      ctx.fillStyle = 'rgba(255, 0, 127, 0.12)';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      topPoints.forEach(p => ctx.lineTo(p.x, p.y));
+      ctx.lineTo(w + step, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(0, h);
+      botPoints.forEach(p => ctx.lineTo(p.x, p.y));
+      ctx.lineTo(w + step, h);
+      ctx.closePath();
+      ctx.fill();
+
+      // Неонові стінки
+      const wallColor = isColliding ? '#ff2a5f' : '#00f3ff';
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = wallColor;
+      ctx.shadowColor = wallColor;
+      ctx.shadowBlur = 18;
+
+      ctx.beginPath();
+      topPoints.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+      ctx.stroke();
+
+      ctx.beginPath();
+      botPoints.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Кулька
+      const ballX = Math.min(260, w * 0.24);
+      const ballRadius = Math.max(14, Math.min(22, lvlH * 0.24));
+      const ballY = h - ballRadius - ballLevel * (h - ballRadius * 2);
+
+      if (trail.length > 1) {
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = isColliding ? 'rgba(255, 42, 95, 0.65)' : 'rgba(57, 255, 20, 0.55)';
+        ctx.beginPath();
+        trail.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
+        ctx.stroke();
+      }
+
+      const ballColor = isColliding ? '#ff2a5f' : '#39ff14';
+      ctx.beginPath();
+      ctx.arc(ballX, ballY, ballRadius, 0, Math.PI * 2);
+      ctx.fillStyle = ballColor;
+      ctx.shadowColor = ballColor;
+      ctx.shadowBlur = 24;
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      ctx.restore();
+    }
+
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000 || 0.016);
+      lastTime = now;
+
+      rawVolPct = sampleMicVolume();
+      volMeterFill.style.width = `${rawVolPct}%`;
+      volPctLabel.textContent = `${rawVolPct}%`;
+
+      if (isRunning) {
+        const speed = Number(speedSlider.value);
+        scrollOffset += speed * dt;
+
+        if (!useAudioTrack) {
+          fallbackTime += dt;
+        }
+
+        const curSec = getSongCurrentTime();
+        const totalSec = getSongTotalDuration();
+        timeVal.textContent = `${formatTime(curSec)} / ${formatTime(totalSec)}`;
+        songProgressFill.style.width = `${Math.min(100, (curSec / Math.max(1, totalSec)) * 100)}%`;
+
+        updateKaraoke(curSec);
+
+        if (!useAudioTrack && curSec >= totalSec) {
+          finishSong();
+        }
+
+        while ((segments.length * SEGMENT_WIDTH) - scrollOffset < canvas.width + SEGMENT_WIDTH * 3) {
+          segments.push(generateNextSegment(segments[segments.length - 1]));
+        }
+
+        smoothedVol += (rawVolPct / 100 - smoothedVol) * Math.min(1, dt * 11);
+        ballLevel += (smoothedVol - ballLevel) * Math.min(1, dt * 8);
+
+        const ballX = Math.min(260, canvas.width * 0.24);
+        const ballRadius = Math.max(14, Math.min(22, (canvas.height / LEVELS) * 0.24));
+        const ballY = canvas.height - ballRadius - ballLevel * (canvas.height - ballRadius * 2);
+
+        const bounds = getTunnelBoundsAtX(ballX);
+        isColliding = (ballY - ballRadius < bounds.topY) || (ballY + ballRadius > bounds.bottomY);
+
+        totalFrames += 1;
+        if (!isColliding) {
+          cleanFrames += 1;
+          score += Math.round(100 * dt);
+        } else {
+          shakeTime = 0.14;
+        }
+        if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
+
+        trail.forEach(pt => { pt.x -= speed * dt; });
+        trail.push({ x: ballX, y: ballY });
+        while (trail.length > 0 && trail[0].x < -20) trail.shift();
+
+        const acc = totalFrames > 0 ? Math.round((cleanFrames / totalFrames) * 100) : 100;
+        accuracyVal.textContent = `${acc}%`;
+        scoreVal.textContent = score;
+      }
+
+      drawScene();
+      requestAnimationFrame(loop);
+    }
+
+    // Старт
+    resetGame();
+    loadSongs();
+    lastTime = performance.now();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
