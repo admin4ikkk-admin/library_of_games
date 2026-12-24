@@ -398,6 +398,11 @@
       <span id="speedLabel">220</span>
     </div>
     <div class="calib-item">
+      <label for="trackVolumeSlider">Гучність треку:</label>
+      <input id="trackVolumeSlider" type="range" min="0" max="100" step="5" value="55">
+      <span id="trackVolumeLabel">55%</span>
+    </div>
+    <div class="calib-item">
       <label>Сигнал:</label>
       <div class="vol-meter-wrap"><div id="volMeterFill" class="vol-meter-fill"></div></div>
       <span id="volPctLabel" style="min-width:34px; font-weight:800; color:#00f3ff;">0%</span>
@@ -459,7 +464,7 @@
         </div>
 
         <div class="form-group">
-          <label for="newAudioFile">Мінусовка (.mp3, .wav, .ogg, .m4a — необов'язково)</label>
+          <label for="newAudioFile">Аудіотрек/плюс (.mp3, .wav, .ogg, .m4a — необов'язково)</label>
           <input id="newAudioFile" type="file" accept=".mp3,.wav,.ogg,.m4a,audio/*" class="form-input" />
         </div>
 
@@ -516,6 +521,8 @@
     const gateLabel = document.getElementById('gateLabel');
     const speedSlider = document.getElementById('speedSlider');
     const speedLabel = document.getElementById('speedLabel');
+    const trackVolumeSlider = document.getElementById('trackVolumeSlider');
+    const trackVolumeLabel = document.getElementById('trackVolumeLabel');
     const volMeterFill = document.getElementById('volMeterFill');
     const volPctLabel = document.getElementById('volPctLabel');
     const songProgressFill = document.getElementById('songProgressFill');
@@ -575,6 +582,11 @@
     gainSlider.oninput = () => { gainLabel.textContent = `${Number(gainSlider.value).toFixed(1)}×`; };
     gateSlider.oninput = () => { gateLabel.textContent = `${gateSlider.value}%`; };
     speedSlider.oninput = () => { speedLabel.textContent = speedSlider.value; };
+    trackVolumeSlider.oninput = () => {
+      trackVolumeLabel.textContent = `${trackVolumeSlider.value}%`;
+      songAudio.volume = Number(trackVolumeSlider.value) / 100;
+    };
+    songAudio.volume = Number(trackVolumeSlider.value) / 100;
 
     backBtn.onclick = () => {
       if (window.self !== window.top) {

@@ -1,19 +1,83 @@
 [
   {
-    "id": "demo-song",
-    "title": "Демо-трек (без MP3)",
-    "artist": "Тест караоке",
+    "id": "ua-okean-elzy-obiymy",
+    "title": "Обійми",
+    "artist": "Океан Ельзи",
     "audioUrl": "",
-    "duration": 30,
+    "duration": 210,
     "speed": 220,
-    "lyrics": [
-      { "time": 0.0, "text": "Поїхали! Тримай голос рівно!" },
-      { "time": 4.0, "text": "Дивись на тунель і веди кульку" },
-      { "time": 8.0, "text": "Голосніше — кулька летить угору" },
-      { "time": 12.0, "text": "Тихіше — плавно спускається вниз" },
-      { "time": 16.5, "text": "Рядки змінюються самі за часом" },
-      { "time": 21.0, "text": "Тримай темп до самого фінішу!" },
-      { "time": 25.5, "text": "Останні секунди — дай шуму!" }
-    ]
+    "lyrics": []
+  },
+  {
+    "id": "ua-kazka-plakala",
+    "title": "Плакала",
+    "artist": "KAZKA",
+    "audioUrl": "",
+    "duration": 240,
+    "speed": 220,
+    "lyrics": []
+  },
+  {
+    "id": "ua-the-hardkiss-zhuravli",
+    "title": "Журавлі",
+    "artist": "The HARDKISS",
+    "audioUrl": "",
+    "duration": 225,
+    "speed": 220,
+    "lyrics": []
+  },
+  {
+    "id": "ua-kalush-dodomu",
+    "title": "Додому",
+    "artist": "KALUSH",
+    "audioUrl": "",
+    "duration": 205,
+    "speed": 220,
+    "lyrics": []
+  },
+  {
+    "id": "en-abba-dancing-queen",
+    "title": "Dancing Queen",
+    "artist": "ABBA",
+    "audioUrl": "",
+    "duration": 230,
+    "speed": 220,
+    "lyrics": []
+  },
+  {
+    "id": "en-queen-dont-stop-me-now",
+    "title": "Don't Stop Me Now",
+    "artist": "Queen",
+    "audioUrl": "",
+    "duration": 210,
+    "speed": 230,
+    "lyrics": []
+  },
+  {
+    "id": "en-whitney-i-wanna-dance",
+    "title": "I Wanna Dance with Somebody",
+    "artist": "Whitney Houston",
+    "audioUrl": "",
+    "duration": 290,
+    "speed": 230,
+    "lyrics": []
+  },
+  {
+    "id": "en-walk-the-moon-shut-up-and-dance",
+    "title": "Shut Up and Dance",
+    "artist": "WALK THE MOON",
+    "audioUrl": "",
+    "duration": 200,
+    "speed": 230,
+    "lyrics": []
+  },
+  {
+    "id": "en-mark-ronson-uptown-funk",
+    "title": "Uptown Funk",
+    "artist": "Mark Ronson feat. Bruno Mars",
+    "audioUrl": "",
+    "duration": 270,
+    "speed": 230,
+    "lyrics": []
   }
 ]
