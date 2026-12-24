@@ -576,10 +576,21 @@
     gateSlider.oninput = () => { gateLabel.textContent = `${gateSlider.value}%`; };
     speedSlider.oninput = () => { speedLabel.textContent = speedSlider.value; };
 
-    backBtn.onclick = () => { window.location.href = '/'; };
+    backBtn.onclick = () => {
+      if (window.self !== window.top) {
+        window.parent.postMessage('tunnel:back', '*');
+      } else {
+        window.location.href = '/';
+      }
+    };
     fullscreenBtn.onclick = () => {
-      if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
-      else document.exitFullscreen().catch(() => {});
+      if (window.self !== window.top) {
+        window.parent.postMessage('tunnel:fullscreen', '*');
+      } else if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
     };
 
     // Модалка додавання пісні

@@ -57,6 +57,19 @@
       border-radius: 24px; padding: 26px; backdrop-filter: blur(12px);
     }
 
+    /* Контейнер для тунелю без перезавантаження сторінки */
+    .tunnel-overlay-frame {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: none;
+      z-index: 150;
+      display: none;
+      background: #020024;
+    }
+    .tunnel-overlay-frame.open { display: block; }
+
     /* Кнопка повернення */
     .back-home-btn {
       position: fixed; top: 16px; left: 18px; z-index: 100;
@@ -468,7 +481,7 @@
   <button id="fullscreenBtn" class="fullscreen-btn">⛶ На весь екран</button>
 
   <!-- 0. ПАРОЛЬ -->
-  <div id="authScreen" class="screen active">
+  <div id="authScreen" class="screen">
     <div class="card" style="width:100%; max-width:380px; text-align:center;">
       <h2 style="text-shadow:0 0 12px #00f3ff; margin-bottom:8px;">🔒 Вхід для ведучого</h2>
       <p style="opacity:0.75; font-size:0.9rem;">Введи пароль доступу</p>
@@ -612,6 +625,8 @@
     </div>
   </div>
 
+  <iframe id="tunnelFrame" class="tunnel-overlay-frame" allow="microphone; autoplay; fullscreen"></iframe>
+
   <script src="/socket.io/socket.io.js"></script>
   <script>
     (function initFloatingIcons() {
@@ -631,6 +646,16 @@
 
     const socket = io();
     const AUTH_STORAGE_KEY = 'host_session_pass';
+    const SCREEN_STORAGE_KEY = 'host_last_screen';
+    const TUNNEL_OPEN_KEY = 'host_tunnel_open';
+    const SAFE_RESTORE_SCREENS = new Set([
+      'libraryWelcomeScreen',
+      'libraryMenuScreen',
+      'welcomeScreen',
+      'teamSetupScreen'
+    ]);
+
+    const tunnelFrame = document.getElementById('tunnelFrame');
     let isAutoAuth = false;
 
     let currentMode = 'solo';
@@ -639,9 +664,35 @@
     let selectedDuration = 60;
     let selectedTeamCount = 4;
 
+    function openTunnel() {
+      sessionStorage.setItem(TUNNEL_OPEN_KEY, '1');
+      tunnelFrame.src = '/tunnel.html';
+      tunnelFrame.classList.add('open');
+    }
+
+    function closeTunnel() {
+      sessionStorage.removeItem(TUNNEL_OPEN_KEY);
+      tunnelFrame.classList.remove('open');
+      tunnelFrame.src = 'about:blank';
+    }
+
+    window.addEventListener('message', (e) => {
+      if (e.data === 'tunnel:back') {
+        closeTunnel();
+      } else if (e.data === 'tunnel:fullscreen') {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+        else document.exitFullscreen().catch(() => {});
+      }
+    });
+
     function showScreen(id) {
       document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
       document.getElementById(id).classList.add('active');
+      if (SAFE_RESTORE_SCREENS.has(id)) {
+        sessionStorage.setItem(SCREEN_STORAGE_KEY, id);
+      } else if (id === 'lobbyScreen' || id === 'countdownScreen' || id === 'raceScreen' || id === 'finishScreen') {
+        sessionStorage.setItem(SCREEN_STORAGE_KEY, 'welcomeScreen');
+      }
     }
 
     function formatTime(sec) {
@@ -662,7 +713,7 @@
     document.getElementById('authBtn').onclick = submitPassword;
     document.getElementById('authPassword').onkeydown = (e) => { if (e.key === 'Enter') submitPassword(); };
 
-    // Автоматичне відновлення сесії при перезавантаженні або поверненні з інших ігор
+    // Автоматичне відновлення сесії при перезавантаженні
     socket.on('connect', () => {
       const savedPass = sessionStorage.getItem(AUTH_STORAGE_KEY);
       if (savedPass) {
@@ -678,16 +729,16 @@
       }
       document.getElementById('authError').textContent = '';
 
-      // Якщо ми вже на якомусь екрані гри — не скидаємо користувача назад у меню
-      const onAuthScreen = document.getElementById('authScreen').classList.contains('active');
-      if (onAuthScreen) {
-        showScreen(isAutoAuth ? 'libraryMenuScreen' : 'libraryWelcomeScreen');
+      if (!isAutoAuth) {
+        showScreen('libraryWelcomeScreen');
       }
       isAutoAuth = false;
     });
 
     socket.on('host:authError', ({ message }) => {
       sessionStorage.removeItem(AUTH_STORAGE_KEY);
+      sessionStorage.removeItem(TUNNEL_OPEN_KEY);
+      tunnelFrame.classList.remove('open');
       if (!isAutoAuth) {
         document.getElementById('authError').textContent = message;
       }
@@ -705,7 +756,7 @@
       showScreen('welcomeScreen');
     };
     document.getElementById('openLaserTunnelCard').onclick = () => {
-      window.location.href = '/tunnel.html';
+      openTunnel();
     };
     document.getElementById('backToLibraryBtn').onclick = () => {
       showScreen('libraryMenuScreen');
@@ -753,6 +804,20 @@
     document.getElementById('backHomeBtn').onclick = () => {
       showScreen('welcomeScreen');
     };
+
+    // Одразу показуємо потрібний екран без мигання пароля
+    (function initInitialScreen() {
+      const savedPass = sessionStorage.getItem(AUTH_STORAGE_KEY);
+      if (savedPass) {
+        const lastScreen = sessionStorage.getItem(SCREEN_STORAGE_KEY);
+        const target = SAFE_RESTORE_SCREENS.has(lastScreen) ? lastScreen : 'libraryMenuScreen';
+        showScreen(target);
+        if (target === 'teamSetupScreen') renderTeamSetup();
+        if (sessionStorage.getItem(TUNNEL_OPEN_KEY) === '1') openTunnel();
+      } else {
+        showScreen('authScreen');
+      }
+    })();
 
     socket.on('host:roomCreated', ({ roomCode, mode, teams }) => {
       currentMode = mode || 'solo';
