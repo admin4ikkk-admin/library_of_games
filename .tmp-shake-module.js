@@ -34,7 +34,16 @@ function init(){
     piggy.rotation.y=-0.18;
     scene.add(piggy);
     document.getElementById('modelFallback')?.remove();
-  },undefined,()=>{const fallback=document.getElementById('modelFallback');if(fallback)fallback.textContent='РќРµ РІРґР°Р»РѕСЃСЏ Р·Р°РІР°РЅС‚Р°Р¶РёС‚Рё 3D-РєРѕРїС–Р»РєСѓ';});
+  },xhr=>{
+    if(xhr.total){
+      const fallback=document.getElementById('modelFallback');
+      if(fallback)fallback.textContent=`Р—Р°РІР°РЅС‚Р°Р¶РµРЅРЅСЏ 3D-РєРѕРїС–Р»РєРё ${Math.round(xhr.loaded/xhr.total*100)}%`;
+    }
+  },error=>{
+    const fallback=document.getElementById('modelFallback');
+    if(fallback)fallback.textContent='РџРѕРјРёР»РєР° 3D-РјРѕРґРµР»С–: '+(error?.message||String(error));
+    console.error('piggy_bank GLB load error',error);
+  });
   animate();
 }
 

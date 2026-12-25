@@ -83,7 +83,7 @@
     function confetti(){for(let i=0;i<70;i++){const c=document.createElement('i');c.className='confetti';c.style.left=Math.random()*100+'%';c.style.background=['#ffd75a','#55f59a','#66e9ff','#ff4fa3'][i%4];c.style.animationDelay=(-Math.random()*2)+'s';document.body.appendChild(c);setTimeout(()=>c.remove(),3300)}}
     function escapeHtml(v){const d=document.createElement('div');d.textContent=v;return d.innerHTML}
   </script>
-<script type="module">
+<script type="module" onerror="document.getElementById('modelFallback').textContent='Помилка запуску 3D-модуля. Перевір Console/Network.'">
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 
@@ -119,7 +119,16 @@ function init(){
     piggy.rotation.y=-0.18;
     scene.add(piggy);
     document.getElementById('modelFallback')?.remove();
-  },undefined,()=>{const fallback=document.getElementById('modelFallback');if(fallback)fallback.textContent='Не вдалося завантажити 3D-копілку';});
+  },xhr=>{
+    if(xhr.total){
+      const fallback=document.getElementById('modelFallback');
+      if(fallback)fallback.textContent=`Завантаження 3D-копілки ${Math.round(xhr.loaded/xhr.total*100)}%`;
+    }
+  },error=>{
+    const fallback=document.getElementById('modelFallback');
+    if(fallback)fallback.textContent='Помилка 3D-моделі: '+(error?.message||String(error));
+    console.error('piggy_bank GLB load error',error);
+  });
   animate();
 }
 
@@ -158,6 +167,14 @@ window.addEventListener('wish:money',e=>{
 });
 window.addEventListener('wish:reset',()=>{falling.splice(0).forEach(item=>scene?.remove(item.object));});
 init();
+</script>
+<script>
+setTimeout(()=>{
+  const fallback=document.getElementById('modelFallback');
+  if(fallback && fallback.textContent.includes('Завантаження 3D-копілки')){
+    fallback.textContent='3D-модель не стартувала за 15 секунд. Перевір Network та Console браузера.';
+  }
+},15000);
 </script>
 </body>
 </html>
