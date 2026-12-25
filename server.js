@@ -169,10 +169,13 @@ function finishShakeRoom(code) {
   if (!room || room.state === 'finished') return;
   room.state = 'finished';
   clearShakeIntervals(room);
-  const ranking = Object.values(room.players).sort((a, b) =>
-    b.energy - a.energy || (a.joinedAt || 0) - (b.joinedAt || 0)
-  );
-  io.to(code).emit('shake:finished', { ranking });
+  const totalPoints = Object.values(room.players).reduce((sum, player) => sum + (Number(player.energy) || 0), 0);
+  const amount = Math.round(totalPoints * 100);
+  io.to(code).emit('shake:finished', {
+    totalPoints,
+    amount,
+    fullCapacity: 70000
+  });
 }
 
 const SPEED_MULTIPLIER = 0.003;
@@ -745,11 +748,14 @@ io.on('connection', (socket) => {
     const room = shakeRooms[code];
     const player = room && room.players[socket.id];
     if (!room || !player || room.state !== 'playing') return;
-    player.energy = Math.max(0, Math.min(100, Math.round(Number(energy) || 0)));
-    io.to(room.hostId).emit('shake:energyUpdate', {
-      id: socket.id,
-      name: player.name,
-      energy: player.energy
+    const pulse = Math.max(0, Math.min(50, Number(energy) || 0));
+    if (!pulse) return;
+    player.energy = (Number(player.energy) || 0) + pulse;
+    const totalPoints = Object.values(room.players).reduce((sum, p) => sum + (Number(p.energy) || 0), 0);
+    io.to(room.hostId).emit('shake:aggregateUpdate', {
+      totalPoints,
+      amount: Math.round(totalPoints * 100),
+      fullCapacity: 70000
     });
   });
 
