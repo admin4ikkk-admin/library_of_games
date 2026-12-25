@@ -13,7 +13,13 @@
     socket.on('shake:playersUpdated',list=>{players=list||[];$('playerCount').textContent=`(${players.length})`;$('players').innerHTML=players.length?players.map(p=>`<div class="player-card"><span class="player-dot"></span><span class="player-name">${escapeHtml(p.name)}</span></div>`).join(''):'<div class="players-empty">РћС‡С–РєСѓС”РјРѕ СѓС‡Р°СЃРЅРёРєС–РІвЂ¦</div>'; $('start').disabled=!players.length});
     $('start').onclick=()=>socket.emit('shake:start');
     socket.on('shake:countdown',({count})=>{screen('countdown');$('countdown').textContent=count});
-    socket.on('shake:started',({duration})=>{screen('playing');$('timer').textContent='0:'+String(duration).padStart(2,'0');window.dispatchEvent(new CustomEvent('wish:reset'));lastMoney=0});
+    socket.on('shake:started',({duration})=>{
+      screen('playing');
+      $('timer').textContent='0:'+String(duration).padStart(2,'0');
+      window.dispatchEvent(new CustomEvent('wish:reset'));
+      window.dispatchEvent(new CustomEvent('wish:started'));
+      lastMoney=0;
+    });
     socket.on('shake:timer',({timeLeft})=>$('timer').textContent=`${Math.floor(timeLeft/60)}:${String(timeLeft%60).padStart(2,'0')}`);
     socket.on('shake:aggregateUpdate', ({amount}) => {
       updateMoney(amount);

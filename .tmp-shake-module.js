@@ -6,14 +6,28 @@ const host=document.getElementById('threeStage');
 let scene,camera,renderer,piggy;
 const falling=[];
 let lastAmount=0;
+let initialized=false;
+
+function resizeRenderer(){
+  if(!renderer||!camera||!host) return;
+  const width=Math.max(300,host.clientWidth||620);
+  const height=Math.max(300,host.clientHeight||690);
+  camera.aspect=width/height;
+  camera.updateProjectionMatrix();
+  renderer.setSize(width,height,false);
+}
 
 function init(){
+  if(initialized) { resizeRenderer(); return; }
+  initialized=true;
   scene=new THREE.Scene();
-  camera=new THREE.PerspectiveCamera(32,host.clientWidth/host.clientHeight,.1,100);
+  const width=Math.max(300,host.clientWidth||620);
+  const height=Math.max(300,host.clientHeight||690);
+  camera=new THREE.PerspectiveCamera(32,width/height,.1,100);
   camera.position.set(0,2.2,8.5);
   renderer=new THREE.WebGLRenderer({alpha:true,antialias:true});
   renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-  renderer.setSize(host.clientWidth,host.clientHeight);
+  renderer.setSize(width,height,false);
   renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure=1.15;
@@ -81,4 +95,8 @@ window.addEventListener('wish:money',e=>{
   for(let i=0;i<count;i++)((falling.length+i)%5===0?makeCoin:makeBill)();
 });
 window.addEventListener('wish:reset',()=>{falling.splice(0).forEach(item=>scene?.remove(item.object));});
+window.addEventListener('wish:started',()=>{init();requestAnimationFrame(resizeRenderer)});
+if('ResizeObserver' in window){
+  new ResizeObserver(()=>resizeRenderer()).observe(host);
+}
 init();
