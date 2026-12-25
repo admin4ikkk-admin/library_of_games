@@ -1,0 +1,30 @@
+
+    const socket=io(),$=id=>document.getElementById(id);let players=[],hostAuthenticated=false,pendingCreate=null,shakePassword='',lastMoney=0;
+    for(let i=0;i<24;i++){const o=document.createElement('i');o.className='orb';o.style.left=Math.random()*100+'%';o.style.animationDuration=(5+Math.random()*8)+'s';o.style.animationDelay=(-Math.random()*10)+'s';$('world').appendChild(o)}
+    function screen(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));$(id).classList.add('active')}
+    function auth(){if(shakePassword)socket.emit('host:auth',shakePassword)}socket.on('connect',auth);
+    socket.on('host:authSuccess',()=>{hostAuthenticated=true;if(pendingCreate){socket.emit('shake:createRoom',{duration:pendingCreate});pendingCreate=null}});
+    socket.on('host:authError',({message})=>alert(message||'РџРѕРјРёР»РєР° Р°РІС‚РѕСЂРёР·Р°С†С–С—'));
+    window.addEventListener('message',e=>{if(e.data&&e.data.type==='shake:auth'){shakePassword=e.data.password||'';auth()}});
+    function hostMessage(type){if(window.parent!==window)window.parent.postMessage(type,'*');else if(type==='tunnel:back')window.location.href='/';else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{})}
+    $('back').onclick=()=>hostMessage('tunnel:back');$('fullscreen').onclick=()=>hostMessage('tunnel:fullscreen');
+    $('create').onclick=()=>{const duration=Number($('duration').value);if(hostAuthenticated)socket.emit('shake:createRoom',{duration});else{pendingCreate=duration;auth()}};
+    socket.on('shake:roomCreated',({code})=>{$('code').textContent=code;$('qr').innerHTML='';const url=location.origin+'/shake-player.html?code='+code;if(window.QRCode)new QRCode($('qr'),{text:url,width:380,height:380});else $('qr').textContent=url;screen('lobby')});
+    socket.on('shake:playersUpdated',list=>{players=list||[];$('playerCount').textContent=`(${players.length})`;$('players').innerHTML=players.length?players.map(p=>`<div class="player-card"><span class="player-dot"></span><span class="player-name">${escapeHtml(p.name)}</span></div>`).join(''):'<div class="players-empty">РћС‡С–РєСѓС”РјРѕ СѓС‡Р°СЃРЅРёРєС–РІвЂ¦</div>'; $('start').disabled=!players.length});
+    $('start').onclick=()=>socket.emit('shake:start');
+    socket.on('shake:countdown',({count})=>{screen('countdown');$('countdown').textContent=count});
+    socket.on('shake:started',({duration})=>{screen('playing');$('timer').textContent='0:'+String(duration).padStart(2,'0');window.dispatchEvent(new CustomEvent('wish:reset'));lastMoney=0});
+    socket.on('shake:timer',({timeLeft})=>$('timer').textContent=`${Math.floor(timeLeft/60)}:${String(timeLeft%60).padStart(2,'0')}`);
+    socket.on('shake:aggregateUpdate', ({amount}) => {
+      updateMoney(amount);
+      window.dispatchEvent(new CustomEvent('wish:money', {
+        detail: { amount: Number(amount) || 0 }
+      }));
+    });
+    socket.on('shake:finished',({amount})=>{updateMoney(amount);$('finalAmount').textContent=formatMoney(amount);screen('finished');confetti()});
+    $('again').onclick=()=>socket.emit('shake:reset');socket.on('shake:reset',()=>screen('lobby'));
+    function formatMoney(v){return new Intl.NumberFormat('uk-UA').format(Math.round(v))+' в‚ґ'}
+    function updateMoney(amount){amount=Number(amount)||0;$('amount').textContent=formatMoney(amount)}
+    function confetti(){for(let i=0;i<70;i++){const c=document.createElement('i');c.className='confetti';c.style.left=Math.random()*100+'%';c.style.background=['#ffd75a','#55f59a','#66e9ff','#ff4fa3'][i%4];c.style.animationDelay=(-Math.random()*2)+'s';document.body.appendChild(c);setTimeout(()=>c.remove(),3300)}}
+    function escapeHtml(v){const d=document.createElement('div');d.textContent=v;return d.innerHTML}
+  
