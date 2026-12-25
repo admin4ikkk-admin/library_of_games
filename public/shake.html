@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Копілка щастя</title>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
   <style>
     :root{--cyan:#66e9ff;--gold:#ffd75a;--pink:#ff4fa3;--green:#55f59a}
     *{box-sizing:border-box}html,body{width:100%;height:100%;overflow:hidden}body{margin:0;color:#fff;font-family:system-ui,-apple-system,sans-serif;background:#07142d}
@@ -28,6 +29,9 @@
     .game-stage{width:min(1280px,96vw);height:min(780px,calc(100vh - 104px));display:grid;grid-template-columns:minmax(300px,.72fr) minmax(540px,1.28fr);gap:22px;align-items:center}
     .wish-copy{text-align:center}.timer{font-size:clamp(5rem,9vw,8.7rem);line-height:.82;font-weight:1000;color:#ffd75a;text-shadow:0 0 28px #ff9d00}.amount-label{margin-top:26px;letter-spacing:.22em;opacity:.7}.amount{font-size:clamp(3rem,6vw,6.2rem);font-weight:1000;text-shadow:0 0 24px #66e9ff55}.wish-copy p{max-width:420px;margin:18px auto 0;opacity:.72}
     .bank-stage{height:100%;display:grid;place-items:center;position:relative}.bank-glow{position:absolute;width:min(680px,70vw);height:90%;border-radius:50%;background:#66e9ff10;filter:blur(35px)}
+    #threeStage{width:min(620px,48vw);height:min(690px,76vh);position:relative;z-index:2}#threeStage canvas{width:100%!important;height:100%!important;display:block}
+    #modelFallback{position:absolute;inset:0;display:grid;place-items:center;color:#66e9ff99;text-align:center;font-size:.85rem}
+    .modelCredit{position:absolute;z-index:3;right:8px;bottom:4px;font-size:.58rem;opacity:.55}
     .pig{position:relative;width:min(560px,46vw);height:min(650px,73vh);filter:drop-shadow(0 32px 30px #000b)}
     .body{position:absolute;left:8%;right:8%;bottom:4%;height:78%;border-radius:46% 46% 20% 20%/25% 25% 18% 18%;background:radial-gradient(circle at 32% 22%,#fff9 0 2%,transparent 3%),linear-gradient(120deg,#ff9bc2,#ff4fa3 48%,#be1d72);border:5px solid #ffc1dc;box-shadow:inset 18px 0 30px #fff5,inset -22px 0 34px #6d082e55}
     .body:after{content:"";position:absolute;inset:8% 11%;border-radius:50%;border:2px solid #fff2}
@@ -46,7 +50,7 @@
   <section id="setup" class="screen active"><div class="setup-card"><div class="eyebrow">СІМЕЙНА СКАРБНИЧКА</div><h1>Натрясимо щастя</h1><p>Зберемо телефони разом і наповнимо велику святкову копілку купюрами та монетами для нової сім’ї.</p><label>Час раунда: <select id="duration"><option value="30">30 секунд</option><option value="45">45 секунд</option><option value="60">60 секунд</option></select></label><p><button id="create" class="btn primary">Відкрити копілку</button></p></div></section>
   <section id="lobby" class="screen"><div class="lobby-layout"><div class="qr-panel"><h2>Підключіть свої телефони</h2><div id="qr"></div><div class="room-code"><small>Код кімнати</small><b id="code">----</b></div></div><aside class="players-panel"><h2>У скарбничці <span class="player-count" id="playerCount">(0)</span></h2><div id="players"><div class="players-empty">Очікуємо учасників…</div></div><button id="start" class="btn primary" disabled>Наповнювати копілку</button></aside></div></section>
   <section id="countdown" class="screen"><div id="countdown" class="countdown">3</div></section>
-  <section id="playing" class="screen"><div class="game-stage"><div class="wish-copy"><div class="timer" id="timer">0:30</div><div class="amount-label">СПІЛЬНИЙ ВНЕСОК</div><div class="amount" id="amount">0 ₴</div><p>Тряси телефон і дивись, як щастя падає в копілку!</p></div><div class="bank-stage"><div class="bank-glow"></div><div class="pig"><div class="ear left"></div><div class="ear right"></div><div class="body"></div><div class="snout"></div><div class="tail"></div><div class="leg l"></div><div class="leg r"></div><div class="coin-slot"></div><div id="money"></div></div></div></div></section>
+  <section id="playing" class="screen"><div class="game-stage"><div class="wish-copy"><div class="timer" id="timer">0:30</div><div class="amount-label">СПІЛЬНИЙ ВНЕСОК</div><div class="amount" id="amount">0 ₴</div><p>Тряси телефон і дивись, як щастя падає в копілку!</p></div><div class="bank-stage"><div class="bank-glow"></div><div id="threeStage"><div id="modelFallback">Завантаження 3D-копілки…</div><div class="modelCredit">Piggy Bank — mistour (CC-BY 4.0)</div></div></div></div></section>
   <section id="finished" class="screen"><div class="finished-card"><div class="eyebrow">ФІНАЛЬНИЙ ВНЕСОК</div><h1>Щастя накопичено!</h1><div class="finalAmount" id="finalAmount">0 ₴</div><p><button id="again" class="btn primary">Ще раз</button></p></div></section>
   <script src="/socket.io/socket.io.js"></script>
   <script>
@@ -64,16 +68,91 @@
     socket.on('shake:playersUpdated',list=>{players=list||[];$('playerCount').textContent=`(${players.length})`;$('players').innerHTML=players.length?players.map(p=>`<div class="player-card"><span class="player-dot"></span><span class="player-name">${escapeHtml(p.name)}</span></div>`).join(''):'<div class="players-empty">Очікуємо учасників…</div>'; $('start').disabled=!players.length});
     $('start').onclick=()=>socket.emit('shake:start');
     socket.on('shake:countdown',({count})=>{screen('countdown');$('countdown').textContent=count});
-    socket.on('shake:started',({duration})=>{screen('playing');$('timer').textContent='0:'+String(duration).padStart(2,'0');$('money').innerHTML='';lastMoney=0});
+    socket.on('shake:started',({duration})=>{screen('playing');$('timer').textContent='0:'+String(duration).padStart(2,'0');window.dispatchEvent(new CustomEvent('wish:reset'));lastMoney=0});
     socket.on('shake:timer',({timeLeft})=>$('timer').textContent=`${Math.floor(timeLeft/60)}:${String(timeLeft%60).padStart(2,'0')}`);
-    socket.on('shake:aggregateUpdate',({amount})=>updateMoney(amount));
+    socket.on('shake:aggregateUpdate',({amount})=>{updateMoney(amount);window.dispatchEvent(new CustomEvent('wish:money',{detail:{amount:Number(amount)||0}})});
     socket.on('shake:finished',({amount})=>{updateMoney(amount);$('finalAmount').textContent=formatMoney(amount);screen('finished');confetti()});
     $('again').onclick=()=>socket.emit('shake:reset');socket.on('shake:reset',()=>screen('lobby'));
     function formatMoney(v){return new Intl.NumberFormat('uk-UA').format(Math.round(v))+' ₴'}
-    function updateMoney(amount){amount=Number(amount)||0;$('amount').textContent=formatMoney(amount);const steps=Math.floor(amount/3500);if(steps>lastMoney){for(let i=lastMoney;i<Math.min(steps,40);i++)addMoney(i);lastMoney=Math.max(lastMoney,steps)}}
-    function addMoney(i){const el=document.createElement('div');el.className=i%4?'bill':'coin';el.style.left=(18+Math.random()*64)+'%';el.style.top=(18+Math.random()*38)+'%';el.style.setProperty('--r',(Math.random()*60-30)+'deg');if(el.className==='bill')el.textContent=(i%3?'200 ₴':'500 ₴');$('money').appendChild(el)}
+    function updateMoney(amount){amount=Number(amount)||0;$('amount').textContent=formatMoney(amount)}
     function confetti(){for(let i=0;i<70;i++){const c=document.createElement('i');c.className='confetti';c.style.left=Math.random()*100+'%';c.style.background=['#ffd75a','#55f59a','#66e9ff','#ff4fa3'][i%4];c.style.animationDelay=(-Math.random()*2)+'s';document.body.appendChild(c);setTimeout(()=>c.remove(),3300)}}
     function escapeHtml(v){const d=document.createElement('div');d.textContent=v;return d.innerHTML}
   </script>
 </body>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from './vendor/GLTFLoader.js';
+
+const host=document.getElementById('threeStage');
+let scene,camera,renderer,piggy;
+const falling=[];
+let lastAmount=0;
+
+function init(){
+  scene=new THREE.Scene();
+  camera=new THREE.PerspectiveCamera(32,host.clientWidth/host.clientHeight,.1,100);
+  camera.position.set(0,2.2,8.5);
+  renderer=new THREE.WebGLRenderer({alpha:true,antialias:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  renderer.setSize(host.clientWidth,host.clientHeight);
+  renderer.outputColorSpace=THREE.SRGBColorSpace;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=1.15;
+  host.prepend(renderer.domElement);
+
+  scene.add(new THREE.HemisphereLight(0xcceeff,0x2b1640,2.2));
+  const key=new THREE.DirectionalLight(0xffffff,3.2);key.position.set(4,7,6);scene.add(key);
+  const rim=new THREE.PointLight(0x66e9ff,18,12);rim.position.set(-4,3,2);scene.add(rim);
+
+  new GLTFLoader().load('./models/piggy_bank.glb',gltf=>{
+    piggy=gltf.scene;
+    const box=new THREE.Box3().setFromObject(piggy);
+    const size=new THREE.Vector3();box.getSize(size);
+    const center=new THREE.Vector3();box.getCenter(center);
+    piggy.position.sub(center);
+    const scale=5.2/Math.max(size.x,size.y,size.z);
+    piggy.scale.setScalar(scale);
+    piggy.rotation.y=-0.18;
+    scene.add(piggy);
+    document.getElementById('modelFallback')?.remove();
+  },undefined,()=>{const fallback=document.getElementById('modelFallback');if(fallback)fallback.textContent='Не вдалося завантажити 3D-копілку';});
+  animate();
+}
+
+function makeBill(){
+  const group=new THREE.Group();
+  const mat=new THREE.MeshStandardMaterial({color:0x78bd63,roughness:.55,metalness:.08});
+  const mesh=new THREE.Mesh(new THREE.BoxGeometry(1.15,.045,.48),mat);group.add(mesh);
+  const border=new THREE.Mesh(new THREE.BoxGeometry(.98,.052,.34),new THREE.MeshStandardMaterial({color:0xdff3ad,roughness:.6}));
+  border.position.y=.012;group.add(border);
+  group.rotation.set(Math.random()*1.2,Math.random()*Math.PI,Math.random()*1.2);
+  group.position.set((Math.random()-.5)*2.4,5.3+Math.random()*1.2,(Math.random()-.5)*1.2);
+  scene.add(group);falling.push({object:group,vy:-.025-Math.random()*.018,spin:(Math.random()-.5)*.08});
+  if(falling.length>55){const old=falling.shift();scene.remove(old.object)}
+}
+
+function makeCoin(){
+  const coin=new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,.055,24),new THREE.MeshStandardMaterial({color:0xe8bb42,metalness:.78,roughness:.28}));
+  coin.rotation.x=Math.PI/2;coin.position.set((Math.random()-.5)*2.2,5.4,(Math.random()-.5)*1.1);scene.add(coin);falling.push({object:coin,vy:-.032-Math.random()*.015,spin:.12});
+  if(falling.length>55){const old=falling.shift();scene.remove(old.object)}
+}
+
+function animate(){
+  requestAnimationFrame(animate);
+  if(piggy)piggy.rotation.y=-0.18+Math.sin(performance.now()/1700)*.055;
+  for(let i=falling.length-1;i>=0;i--){
+    const item=falling[i];item.object.position.y+=item.vy;item.object.rotation.z+=item.spin*.025;
+    if(item.object.position.y<-1.1){scene.remove(item.object);falling.splice(i,1)}
+  }
+  renderer.render(scene,camera);
+}
+
+window.addEventListener('wish:money',e=>{
+  const amount=Number(e.detail.amount)||0;
+  const count=Math.min(3,1+Math.floor(amount/15000));
+  for(let i=0;i<count;i++)((falling.length+i)%5===0?makeCoin:makeBill)();
+});
+window.addEventListener('wish:reset',()=>{falling.splice(0).forEach(item=>scene?.remove(item.object));});
+init();
+</script>
 </html>
