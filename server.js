@@ -147,6 +147,33 @@ const rooms = {};
 const ICONS = ['🚀', '🏎️', '⚡', '🔥', '🛸', '🐺', '🦁', '🐉', '🦈', '🦄'];
 const TEAM_ICONS = ['🔥', '⚡', '🚀', '💎', '👑', '🐉', '🦁', '🛸'];
 const NEON_COLORS = ['#00f3ff', '#ff007f', '#39ff14', '#ffe600', '#bf00ff', '#ff6600', '#00ffcc', '#ff3366'];
+const shakeRooms = {};
+
+function generateShakeRoomCode() {
+  let code;
+  do {
+    code = Math.floor(1000 + Math.random() * 9000).toString();
+  } while (shakeRooms[code]);
+  return code;
+}
+
+function clearShakeIntervals(room) {
+  if (room.timerInterval) clearInterval(room.timerInterval);
+  if (room.tickInterval) clearInterval(room.tickInterval);
+  room.timerInterval = null;
+  room.tickInterval = null;
+}
+
+function finishShakeRoom(code) {
+  const room = shakeRooms[code];
+  if (!room || room.state === 'finished') return;
+  room.state = 'finished';
+  clearShakeIntervals(room);
+  const ranking = Object.values(room.players).sort((a, b) =>
+    b.energy - a.energy || (a.joinedAt || 0) - (b.joinedAt || 0)
+  );
+  io.to(code).emit('shake:finished', { ranking });
+}
 
 const SPEED_MULTIPLIER = 0.003;
 const TEAM_SPEED_MULTIPLIER = 0.032; // Для інтервалу 150ms (середня гучність команди)
@@ -640,7 +667,118 @@ io.on('connection', (socket) => {
     }
   });
 
+  socket.on('shake:createRoom', ({ duration = 30 } = {}) => {
+    if (!socket.data.authenticated) {
+      return socket.emit('shake:error', { message: 'Потрібна авторизація ведучого.' });
+    }
+    const code = generateShakeRoomCode();
+    const safeDuration = [30, 45, 60].includes(Number(duration)) ? Number(duration) : 30;
+    shakeRooms[code] = {
+      hostId: socket.id,
+      state: 'lobby',
+      duration: safeDuration,
+      timeLeft: safeDuration,
+      players: {},
+      timerInterval: null,
+      tickInterval: null
+    };
+    socket.join(code);
+    socket.data.shakeRole = 'host';
+    socket.data.shakeRoomCode = code;
+    socket.emit('shake:roomCreated', { code, duration: safeDuration });
+  });
+
+  socket.on('shake:join', ({ code, name }) => {
+    const roomCode = String(code || '').trim();
+    const room = shakeRooms[roomCode];
+    const playerName = String(name || '').trim().slice(0, 16);
+    if (!room) return socket.emit('shake:error', { message: 'Кімнату не знайдено.' });
+    if (!playerName) return socket.emit('shake:error', { message: 'Введи ім’я.' });
+    if (room.state !== 'lobby') return socket.emit('shake:error', { message: 'Раунд уже триває.' });
+
+    room.players[socket.id] = {
+      id: socket.id,
+      name: playerName,
+      energy: 0,
+      joinedAt: Date.now()
+    };
+    socket.join(roomCode);
+    socket.data.shakeRole = 'player';
+    socket.data.shakeRoomCode = roomCode;
+    socket.emit('shake:joined', { code: roomCode, name: playerName });
+    io.to(room.hostId).emit('shake:playersUpdated', Object.values(room.players));
+  });
+
+  socket.on('shake:start', () => {
+    if (socket.data.shakeRole !== 'host') return;
+    const code = socket.data.shakeRoomCode;
+    const room = shakeRooms[code];
+    if (!room || room.state !== 'lobby' || Object.keys(room.players).length === 0) return;
+    Object.values(room.players).forEach(p => { p.energy = 0; });
+    room.timeLeft = room.duration;
+    room.state = 'countdown';
+    io.to(code).emit('shake:countdown', { count: 3 });
+
+    let count = 3;
+    room.timerInterval = setInterval(() => {
+      count -= 1;
+      if (count > 0) {
+        io.to(code).emit('shake:countdown', { count });
+        return;
+      }
+      clearInterval(room.timerInterval);
+      room.timerInterval = null;
+      if (!shakeRooms[code]) return;
+      room.state = 'playing';
+      io.to(code).emit('shake:started', { duration: room.duration });
+      room.timerInterval = setInterval(() => {
+        room.timeLeft -= 1;
+        io.to(code).emit('shake:timer', { timeLeft: Math.max(0, room.timeLeft) });
+        if (room.timeLeft <= 0) finishShakeRoom(code);
+      }, 1000);
+    }, 1000);
+  });
+
+  socket.on('shake:energy', (energy) => {
+    if (socket.data.shakeRole !== 'player') return;
+    const code = socket.data.shakeRoomCode;
+    const room = shakeRooms[code];
+    const player = room && room.players[socket.id];
+    if (!room || !player || room.state !== 'playing') return;
+    player.energy = Math.max(0, Math.min(100, Math.round(Number(energy) || 0)));
+    io.to(room.hostId).emit('shake:energyUpdate', {
+      id: socket.id,
+      name: player.name,
+      energy: player.energy
+    });
+  });
+
+  socket.on('shake:reset', () => {
+    if (socket.data.shakeRole !== 'host') return;
+    const code = socket.data.shakeRoomCode;
+    const room = shakeRooms[code];
+    if (!room) return;
+    clearShakeIntervals(room);
+    room.state = 'lobby';
+    room.timeLeft = room.duration;
+    Object.values(room.players).forEach(p => { p.energy = 0; });
+    io.to(code).emit('shake:reset');
+    io.to(room.hostId).emit('shake:playersUpdated', Object.values(room.players));
+  });
+
   socket.on('disconnect', () => {
+    const shakeCode = socket.data.shakeRoomCode;
+    const shakeRoom = shakeCode ? shakeRooms[shakeCode] : null;
+    if (shakeRoom) {
+      if (socket.data.shakeRole === 'host') {
+        clearShakeIntervals(shakeRoom);
+        io.to(shakeCode).emit('shake:error', { message: 'Ведучий завершив кімнату.' });
+        delete shakeRooms[shakeCode];
+      } else if (shakeRoom.players[socket.id]) {
+        delete shakeRoom.players[socket.id];
+        io.to(shakeRoom.hostId).emit('shake:playersUpdated', Object.values(shakeRoom.players));
+      }
+    }
     const { role, roomCode } = socket.data || {};
     if (!roomCode || !rooms[roomCode]) return;
     const room = rooms[roomCode];

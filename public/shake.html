@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Електростанція — ведучий</title>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { width:100%; height:100%; overflow:hidden; }
+    body {
+      margin:0; color:#fff; font-family:system-ui,-apple-system,sans-serif;
+      background:
+        radial-gradient(circle at 50% 120%,rgba(0,243,255,.22),transparent 38%),
+        linear-gradient(135deg,#020024,#07133d 55%,#001d3d);
+    }
+    body::before {
+      content:""; position:fixed; inset:0; pointer-events:none; opacity:.18;
+      background-image:linear-gradient(rgba(0,243,255,.18) 1px,transparent 1px),linear-gradient(90deg,rgba(0,243,255,.18) 1px,transparent 1px);
+      background-size:44px 44px; transform:perspective(500px) rotateX(58deg) scale(1.8); transform-origin:center bottom;
+    }
+    .topbar { height:68px; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 18px; position:relative; z-index:20; background:#06102dcc; border-bottom:1px solid #00f3ff55; backdrop-filter:blur(12px); }
+    .brand { font-weight:950; letter-spacing:2px; color:#00f3ff; text-shadow:0 0 16px #00f3ff; }
+    .top-actions { display:flex; gap:8px; }
+    .btn { border:0; border-radius:11px; padding:10px 15px; font-weight:900; cursor:pointer; white-space:nowrap; }
+    .primary { background:linear-gradient(90deg,#00f3ff,#39ff14); color:#06122a; box-shadow:0 0 22px #00f3ff55; }
+    .ghost { background:#ffffff12; color:#fff; border:1px solid #ffffff44; }
+    .screen { display:none; position:absolute; inset:68px 0 0; z-index:10; overflow:hidden; align-items:center; justify-content:center; padding:18px; }
+    .screen.active { display:flex; }
+    .card { width:min(820px,94vw); max-height:100%; text-align:center; background:#08152ddd; border:1px solid #00f3ff55; border-radius:26px; padding:22px 28px; box-shadow:0 0 55px #00f3ff20; backdrop-filter:blur(12px); }
+    #lobby.active { padding:18px 24px; }
+    .lobby-layout { width:min(1180px,96vw); height:min(720px,calc(100vh - 104px)); display:grid; grid-template-columns:minmax(520px,1.35fr) minmax(300px,.65fr); gap:18px; }
+    .qr-panel,.players-panel { background:#08152ddd; border:1px solid #00f3ff55; border-radius:24px; box-shadow:0 0 45px #00f3ff18; backdrop-filter:blur(12px); min-height:0; }
+    .qr-panel { display:flex; flex-direction:column; align-items:center; justify-content:center; padding:18px 24px; }
+    .qr-panel h2 { margin:0 0 10px; font-size:clamp(1.5rem,2.2vw,2.4rem); text-shadow:0 0 16px #00f3ff; }
+    #qr { display:flex; align-items:center; justify-content:center; margin:6px 0 10px; min-height:330px; width:100%; }
+    #qr canvas,#qr img { background:#fff; padding:14px; border-radius:18px; box-shadow:0 0 38px #00f3ff55; }
+    .room-code { margin:4px 0 0; }
+    code { font-size:clamp(2rem,3vw,3.2rem); color:#ffe600; letter-spacing:10px; }
+    .qr-panel .muted { margin:8px 0 14px; }
+    .players-panel { display:flex; flex-direction:column; padding:18px; }
+    .players-panel h2 { margin:0 0 12px; font-size:1.35rem; text-align:center; }
+    .player-count { color:#00f3ff; }
+    .players { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-content:start; gap:8px; flex:1; max-height:none; overflow:auto; margin:0; padding-right:3px; }
+    .player { min-width:0; text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .players-empty { grid-column:1/-1; align-self:center; text-align:center; opacity:.52; border:1px dashed #ffffff33; border-radius:14px; padding:18px 10px; margin-top:20px; }
+    .players-panel .btn { width:100%; margin-top:12px; }
+    h1 { margin:.15em 0 .25em; font-size:clamp(2rem,5vw,4.2rem); text-shadow:0 0 22px #00f3ff; }
+    h2 { margin:.2em 0; }
+    .muted { opacity:.78; }
+    select { padding:11px; border-radius:10px; background:#09142d; color:#fff; border:1px solid #00f3ff55; }
+    .bolt { font-size:5rem; display:block; filter:drop-shadow(0 0 22px #ffe600); animation:boltPulse 1.2s ease-in-out infinite alternate; }
+    @keyframes boltPulse { from{transform:scale(.92) rotate(-3deg)} to{transform:scale(1.08) rotate(3deg)} }
+    .player { background:linear-gradient(135deg,#ffffff18,#00f3ff12); border:1px solid #00f3ff55; border-radius:999px; padding:9px 10px; animation:pop .35s ease-out; }
+    @keyframes pop { from{transform:scale(.7);opacity:0} to{transform:scale(1);opacity:1} }
+    .countdown { font-size:min(38vw,260px); line-height:.8; font-weight:1000; color:#ffe600; text-shadow:0 0 18px #fff,0 0 55px #ff007f; animation:countPop .8s ease-out; }
+    @keyframes countPop { 0%{transform:scale(.15);opacity:0} 50%{transform:scale(1.12);opacity:1} 100%{transform:scale(1);opacity:1} }
+    .race { width:min(1180px,96vw); height:100%; max-height:720px; display:flex; flex-direction:column; justify-content:center; }
+    .race-head { display:flex; align-items:center; justify-content:center; gap:22px; margin-bottom:14px; }
+    #timer { font-size:2.8rem; margin:0; color:#ffe600; text-shadow:0 0 16px #ff6600; }
+    .raceMode { font-weight:900; letter-spacing:3px; color:#00f3ff; }
+    #bars { max-height:66vh; overflow:hidden; }
+    .raceRow { display:grid; grid-template-columns:minmax(110px,180px) 1fr 62px; gap:12px; align-items:center; margin:8px 0; }
+    .name { text-align:right; font-weight:900; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .bar { height:30px; background:#ffffff16; border:1px solid #ffffff33; border-radius:999px; overflow:hidden; box-shadow:inset 0 0 12px #0008; }
+    .fill { height:100%; width:0%; position:relative; background:linear-gradient(90deg,#00f3ff,#39ff14 72%,#ffe600); box-shadow:0 0 18px #39ff14; transition:width .18s ease-out; }
+    .fill::after { content:""; position:absolute; inset:0; background:linear-gradient(105deg,transparent 30%,#fff8 48%,transparent 66%); transform:translateX(-100%); animation:sweep 1.2s infinite; }
+    @keyframes sweep { to{transform:translateX(180%)} }
+    .pct { text-align:left; font-weight:1000; color:#ffe600; }
+    .podium { display:flex; align-items:end; justify-content:center; gap:14px; min-height:250px; margin-top:8px; }
+    .podiumPlace { width:min(210px,28vw); background:#08152dcc; border:1px solid #00f3ff55; border-radius:18px 18px 8px 8px; padding:12px; animation:rise .7s ease-out both; }
+    .podiumPlace:nth-child(1){order:2;height:230px}.podiumPlace:nth-child(2){order:1;height:185px}.podiumPlace:nth-child(3){order:3;height:150px}
+    @keyframes rise { from{transform:translateY(100px);opacity:0} to{transform:translateY(0);opacity:1} }
+    .placeMedal { font-size:2.2rem }.podiumName { font-weight:950; overflow:hidden; text-overflow:ellipsis }.podiumEnergy { color:#ffe600;font-weight:900 }
+    .particles { position:fixed; inset:68px 0 0; pointer-events:none; z-index:5; overflow:hidden; }
+    .particle { position:absolute; bottom:-30px; width:5px; height:5px; border-radius:50%; background:#00f3ff; box-shadow:0 0 10px #00f3ff; animation:floatUp linear infinite; }
+    @keyframes floatUp { to{transform:translateY(-110vh) translateX(35px);opacity:0} }
+    @media (max-width:900px),(max-height:650px){
+      .lobby-layout { grid-template-columns:minmax(360px,1.15fr) minmax(260px,.85fr); gap:12px; }
+      #qr { min-height:250px; }
+      #qr canvas,#qr img { width:250px!important;height:250px!important; }
+      .qr-panel { padding:12px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="particles" id="particles"></div>
+  <div class="topbar">
+    <div class="brand">⚡ ЕЛЕКТРОСТАНЦІЯ</div>
+    <div class="top-actions">
+      <button id="fullscreen" class="btn ghost" title="Повний екран">⛶</button>
+      <button id="back" class="btn ghost">← Назад</button>
+    </div>
+  </div>
+  <section id="setup" class="screen active"><div class="card">
+    <span class="bolt">⚡</span><h1>ТРЯСЕЦЬКИЙ ЕНЕРДЖАЙЗЕР</h1>
+    <p class="muted">Хто трясеться найсильніше — зарядить свою станцію найбільше.</p>
+    <label>Раунд: <select id="duration"><option value="30">30 секунд</option><option value="45">45 секунд</option><option value="60">60 секунд</option></select></label>
+    <p><button id="create" class="btn primary">СТВОРИТИ КІМНАТУ</button></p>
+  </div></section>
+  <section id="lobby" class="screen"><div class="lobby-layout">
+    <div class="qr-panel">
+      <h2>ПІДКЛЮЧЕННЯ ГРАВЦІВ</h2>
+      <div id="qr"></div>
+      <div class="room-code">Код кімнати: <code id="code">----</code></div>
+      <p class="muted">Відскануйте QR або введіть код на сторінці гравця.</p>
+    </div>
+    <aside class="players-panel">
+      <h2>ГРАВЦІ <span class="player-count" id="playerCount">(0)</span></h2>
+      <div id="players" class="players"><div class="players-empty">Очікуємо підключення…</div></div>
+      <button id="start" class="btn primary" disabled>ЗАРЯДИТИ СТАНЦІЇ</button>
+    </aside>
+  </div></section>
+  <section id="countdown" class="screen"><div id="countdown" class="countdown">3</div></section>
+  <section id="playing" class="screen"><div class="race">
+    <div class="race-head"><div class="raceMode">РАУНД ПОТУЖНОСТІ</div><h1 id="timer">0:30</h1></div><div id="bars"></div>
+  </div></section>
+  <section id="finished" class="screen"><div class="card"><h1>СТАНЦІЇ ЗАРЯДЖЕНО</h1><div id="podium" class="podium"></div><p><button id="again" class="btn primary">ЩЕ РАЗ</button></p></div></section>
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket=io(), $=id=>document.getElementById(id);
+    let code='', players=[];
+    function screen(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));$(id).classList.add('active')}
+    function auth(){socket.emit('host:auth',sessionStorage.getItem('host_session_pass')||'')}
+    socket.on('connect',auth);
+    $('back').onclick=()=>parent.postMessage('tunnel:back','*');
+    $('fullscreen').onclick=()=>parent.postMessage('tunnel:fullscreen','*');
+    $('create').onclick=()=>socket.emit('shake:createRoom',{duration:Number($('duration').value)});
+    socket.on('shake:roomCreated',({code:c,duration})=>{code=c;$('code').textContent=code;$('qr').innerHTML='';
+      const url=location.origin+'/shake-player.html?code='+code;
+      if(window.QRCode)new QRCode($('qr'),{text:url,width:320,height:320}); else $('qr').textContent=url;
+      screen('lobby');
+    });
+    socket.on('shake:playersUpdated',list=>{
+      players=list||[];$('playerCount').textContent=`(${players.length})`;
+      $('players').innerHTML=players.length ? players.map(p=>`<span class="player">${escapeHtml(p.name)}</span>`).join('') : '<div class="players-empty">Очікуємо підключення…</div>';
+      $('start').disabled=players.length===0;renderBars(players);
+    });
+    $('start').onclick=()=>socket.emit('shake:start');
+    socket.on('shake:countdown',({count})=>{screen('countdown');$('countdown').textContent=count;$('countdown').style.animation='none';void $('countdown').offsetWidth;$('countdown').style.animation='countPop .8s ease-out'});
+    socket.on('shake:started',({duration})=>{screen('playing');$('timer').textContent='0:'+String(duration).padStart(2,'0');renderBars(players)});
+    socket.on('shake:timer',({timeLeft})=>$('timer').textContent=`${Math.floor(timeLeft/60)}:${String(timeLeft%60).padStart(2,'0')}`);
+    socket.on('shake:energyUpdate',({id,name,energy})=>{const p=players.find(x=>x.id===id);if(p)p.energy=energy;renderBars(players)});
+    socket.on('shake:finished',({ranking})=>{screen('finished');const medals=['🏆','🥈','🥉'];$('podium').innerHTML=(ranking||[]).slice(0,3).map((p,i)=>`<div class="podiumPlace"><div class="placeMedal">${medals[i]}</div><div class="podiumName">${escapeHtml(p.name)}</div><div class="podiumEnergy">${p.energy}%</div></div>`).join('')});
+    $('again').onclick=()=>socket.emit('shake:reset');
+    socket.on('shake:reset',()=>{screen('lobby');renderBars(players)});
+    socket.on('shake:error',({message})=>alert(message));
+    function renderBars(list){$('bars').innerHTML=(list||[]).map(p=>`<div class="raceRow"><div class="name">${escapeHtml(p.name)}</div><div class="bar"><div class="fill" style="width:${p.energy||0}%"></div></div><div class="pct">${p.energy||0}%</div></div>`).join('')}
+    function escapeHtml(v){const d=document.createElement('div');d.textContent=v;return d.innerHTML}
+    for(let i=0;i<18;i++){const el=document.createElement('div');el.className='particle';el.style.left=Math.random()*100+'%';el.style.animationDuration=(7+Math.random()*10)+'s';el.style.animationDelay=(-Math.random()*12)+'s';el.style.opacity=.25+Math.random()*.55;$('particles').appendChild(el)}
+  </script>
+</body>
+</html>

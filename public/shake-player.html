@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport"="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Електростанція — гравець</title>
+  <style>
+    *{box-sizing:border-box} html,body{width:100%;height:100%;overflow:hidden} body{margin:0;background:radial-gradient(circle at 50% 70%,#09255e,#050820 62%);color:#fff;font-family:system-ui,sans-serif;display:grid;place-items:center;text-align:center;padding:12px}
+    .card{width:min(420px,96vw);max-height:100%;overflow:hidden}input{width:100%;padding:14px;border-radius:12px;border:1px solid #00f3ff66;background:#ffffff12;color:#fff;font-size:1.1rem;text-align:center;margin-bottom:12px}
+    .btn{width:100%;padding:15px;border:0;border-radius:14px;font-weight:900;font-size:1.1rem}.primary{background:linear-gradient(90deg,#00f3ff,#39ff14);color:#06122a}.hidden{display:none}
+    .battery{height:min(58vh,430px);width:min(210px,55vw);margin:12px auto;border:8px solid #fff;border-radius:24px;padding:8px;position:relative;overflow:hidden}.battery:before{content:'';position:absolute;width:52px;height:18px;background:#fff;border-radius:5px 5px 0 0;top:-25px;left:50%;transform:translateX(-50%)}
+    .charge{position:absolute;left:8px;right:8px;bottom:8px;height:0;background:linear-gradient(#39ff14,#ffe600,#ff007f);transition:height .12s}.batteryPct{position:absolute;z-index:2;inset:0;display:grid;place-items:center;font-size:3.2rem;font-weight:900;text-shadow:0 3px 10px #000}
+    #status{min-height:24px;color:#ffd166}.shakeHint{animation:pulse .55s infinite alternate}@keyframes pulse{from{transform:scale(.97)}to{transform:scale(1.03)}}
+  </style>
+</head>
+<body>
+  <main class="card">
+    <section id="join">
+      <h1>⚡ Електростанція</h1>
+      <input id="name" maxlength="16" placeholder="Твоє ім’я">
+      <input id="code" maxlength="4" inputmode="numeric" placeholder="Код кімнати">
+      <button id="joinBtn" class="btn primary">Увійти</button>
+      <p id="joinStatus"></p>
+    </section>
+    <section id="game" class="hidden">
+      <h2 id="hello"></h2>
+      <button id="enable" class="btn primary">Підключити датчики</button>
+      <p id="status">Підключіть датчики перед стартом ведучого.</p>
+      <div id="battle" class="hidden">
+        <div class="battery shakeHint"><div id="charge" class="charge"></div><div id="batteryPct" class="batteryPct">0%</div></div>
+      </div>
+    </section>
+  </section>
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket=io(), params=new URLSearchParams(location.search);
+    const $=id=>document.getElementById(id);
+    let roomCode=params.get('code')||'', energy=0, playing=false, sensors=false, last=null, lastPacket=0;
+    $('code').value=roomCode;
+    $('joinBtn').onclick=join;
+    function join(){roomCode=$('code').value.trim();socket.emit('shake:join',{code:roomCode,name:$('name').value.trim()})}
+    socket.on('shake:joined',({name})=>{$('join').classList.add('hidden');$('game').classList.remove('hidden');$('hello').textContent=name});
+    socket.on('shake:error',({message})=>$('joinStatus').textContent=message);
+    socket.on('shake:countdown',()=>{$('status').textContent='Приготуйся!'});
+    socket.on('shake:started',()=>{playing=true;energy=0;updateEnergy();$('battle').classList.remove('hidden');$('status').textContent='Трясіть телефон!'});
+    socket.on('shake:timer',({timeLeft})=>$('status').textContent='Залишилось: '+timeLeft+' с');
+    socket.on('shake:finished',()=>{playing=false;$('status').textContent='Раунд завершено';});
+    socket.on('shake:reset',()=>{playing=false;energy=0;updateEnergy();$('battle').classList.add('hidden');$('status').textContent='Очікуйте нового раунда.'});
+
+    async function enableMotion(){
+      try{
+        if(typeof DeviceMotionEvent==='undefined')throw new Error('Датчики руху недоступні');
+        if(typeof DeviceMotionEvent.requestPermission==='function'){
+          const response=await DeviceMotionEvent.requestPermission();
+          if(response!=='granted')throw new Error('Дозвіл не отримано');
+        }
+        window.addEventListener('devicemotion',onMotion);
+        sensors=true;$('enable').classList.add('hidden');$('status').textContent='Датчики підключено';
+      }catch(e){$('status').textContent=e.message||'Не вдалося підключити датчики';}
+    }
+    $('enable').onclick=enableMotion;
+    function onMotion(e){
+      const a=e.accelerationIncludingGravity;if(!a)return;
+      const x=Number(a.x)||0,y=Number(a.y)||0,z=Number(a.z)||0;
+      if(!last){last={x,y,z};return}
+      const dx=Math.abs(x-last.x),dy=Math.abs(y-last.y),dz=Math.abs(z-last.z);
+      const total=dx+dy+dz;last={x,y,z};
+      if(playing && total>12){
+        energy=Math.min(100,energy+Math.max(.3,Math.min(2.5,total/12*.55)));
+        updateEnergy();
+      }
+      const now=Date.now();if(now-lastPacket>200){socket.emit('shake:energy',Math.round(energy));lastPacket=now}
+    }
+    function updateEnergy(){const value=Math.round(energy);$('batteryPct').textContent=value+'%';$('charge').style.height=value+'%';}
+  </script>
+</body>
+</html>

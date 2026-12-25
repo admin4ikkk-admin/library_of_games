@@ -518,6 +518,12 @@
         <span class="game-badge badge-ready">Готово</span>
         <div class="game-card-title">Лазерний тунель</div>
       </div>
+
+      <div id="openShakeCard" class="game-card">
+        <div class="game-card-icon">⚡</div>
+        <span class="game-badge badge-ready">Готово</span>
+        <div class="game-card-title">Електростанція</div>
+      </div>
     </div>
     <div id="libraryNotice" class="error-text" style="color:#ffd166; margin-top:16px;"></div>
   </div>
@@ -647,7 +653,7 @@
     const socket = io();
     const AUTH_STORAGE_KEY = 'host_session_pass';
     const SCREEN_STORAGE_KEY = 'host_last_screen';
-    const TUNNEL_OPEN_KEY = 'host_tunnel_open';
+    const ACTIVE_GAME_KEY = 'host_active_game';
     const SAFE_RESTORE_SCREENS = new Set([
       'libraryWelcomeScreen',
       'libraryMenuScreen',
@@ -665,13 +671,19 @@
     let selectedTeamCount = 4;
 
     function openTunnel() {
-      sessionStorage.setItem(TUNNEL_OPEN_KEY, '1');
+      sessionStorage.setItem(ACTIVE_GAME_KEY, 'tunnel');
       tunnelFrame.src = '/tunnel.html';
       tunnelFrame.classList.add('open');
     }
 
+    function openShake() {
+      sessionStorage.setItem(ACTIVE_GAME_KEY, 'shake');
+      tunnelFrame.src = '/shake.html';
+      tunnelFrame.classList.add('open');
+    }
+
     function closeTunnel() {
-      sessionStorage.removeItem(TUNNEL_OPEN_KEY);
+      sessionStorage.removeItem(ACTIVE_GAME_KEY);
       tunnelFrame.classList.remove('open');
       tunnelFrame.src = 'about:blank';
     }
@@ -737,7 +749,7 @@
 
     socket.on('host:authError', ({ message }) => {
       sessionStorage.removeItem(AUTH_STORAGE_KEY);
-      sessionStorage.removeItem(TUNNEL_OPEN_KEY);
+      sessionStorage.removeItem(ACTIVE_GAME_KEY);
       tunnelFrame.classList.remove('open');
       if (!isAutoAuth) {
         document.getElementById('authError').textContent = message;
@@ -757,6 +769,9 @@
     };
     document.getElementById('openLaserTunnelCard').onclick = () => {
       openTunnel();
+    };
+    document.getElementById('openShakeCard').onclick = () => {
+      openShake();
     };
     document.getElementById('backToLibraryBtn').onclick = () => {
       showScreen('libraryMenuScreen');
@@ -813,7 +828,9 @@
         const target = SAFE_RESTORE_SCREENS.has(lastScreen) ? lastScreen : 'libraryMenuScreen';
         showScreen(target);
         if (target === 'teamSetupScreen') renderTeamSetup();
-        if (sessionStorage.getItem(TUNNEL_OPEN_KEY) === '1') openTunnel();
+        const activeGame = sessionStorage.getItem(ACTIVE_GAME_KEY);
+        if (activeGame === 'tunnel') openTunnel();
+        else if (activeGame === 'shake') openShake();
       } else {
         showScreen('authScreen');
       }
