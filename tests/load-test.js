@@ -110,29 +110,31 @@ async function raceScenario(mode) {
   if (existingRoomCode) {
     const { bots, joined, errors } = await joinRaceBots(existingRoomCode, mode);
     let packets = 0;
-    const intervals = [];
-    bots.forEach((bot, i) => {
-      bot.on('race:started', () => {
-        const interval = setInterval(() => {
+    let startedBots = 0;
+    bots.forEach(bot => bot.on('race:started', () => { startedBots++; }));
+    console.log(`Боти приєднані до кімнати ${existingRoomCode} (${joined}/${botCount}). Натисніть Старт у ведучому інтерфейсі.`);
+    await waitUntil(() => startedBots > 0, 60000);
+    if (startedBots === 0) throw new Error('Ведучий не запустив гонку або боти не отримали race:started.');
+
+    const interval = setInterval(() => {
+      bots.forEach((bot, i) => {
+        if (bot.connected) {
           bot.emit('player:volume', 30 + (i % 70));
           packets++;
-        }, 100);
-        intervals.push(interval);
+        }
       });
-    });
-    console.log(`Боти приєднані до кімнати ${existingRoomCode} (${joined}/${botCount}). Натисніть Старт у ведучому інтерфейсі.`);
-    await waitUntil(() => packets > 0, 60000);
-    if (packets === 0) throw new Error('Ведучий не запустив гонку або боти не отримали race:started.');
+    }, 100);
     await delay(simulatedRunSeconds * 1000);
-    intervals.forEach(clearInterval);
+    clearInterval(interval);
     const result = {
-      mode,
+      mode: 'race-existing-room',
       requestedBots: botCount,
       joined,
       joinErrors: errors,
+      raceStartedBots: startedBots,
+      disconnectedBots: bots.filter(bot => !bot.connected).length,
       volumePacketsSent: packets,
-      roomCode: existingRoomCode,
-      mode: 'existing-room'
+      roomCode: existingRoomCode
     };
     bots.forEach(bot => bot.disconnect());
     return result;
@@ -177,7 +179,7 @@ async function shakeScenario() {
     let joined = 0;
     let errors = 0;
     let packets = 0;
-    const intervals = [];
+    let startedBots = 0;
     for (let i = 0; i < botCount; i++) {
       const bot = connect();
       bots.push(bot);
@@ -190,13 +192,7 @@ async function shakeScenario() {
         if (errors <= 3) console.error(`Shake bot ${i + 1} join error:`, message);
       });
       bot.on('shake:joined', () => { joined++; });
-      bot.on('shake:started', () => {
-        const interval = setInterval(() => {
-          bot.emit('shake:energy', (i * 7 + packets) % 101);
-          packets++;
-        }, 200);
-        intervals.push(interval);
-      });
+      bot.on('shake:started', () => { startedBots++; });
       bot.once('connect', () => {
         bot.emit('shake:join', { code: existingRoomCode, name: `Shake Bot ${i + 1}` });
       });
@@ -206,15 +202,25 @@ async function shakeScenario() {
       throw new Error(`Приєдналось ${joined}/${botCount} ботів трясучки; помилок/відмов: ${errors}.`);
     }
     console.log(`Боти приєднані до трясучки ${existingRoomCode} (${joined}/${botCount}). Натисніть Старт у ведучому інтерфейсі.`);
-    await waitUntil(() => packets > 0, 60000);
-    if (packets === 0) throw new Error('Ведучий не запустив трясучку або боти не отримали shake:started.');
+    await waitUntil(() => startedBots > 0, 60000);
+    if (startedBots === 0) throw new Error('Ведучий не запустив трясучку або боти не отримали shake:started.');
+    const interval = setInterval(() => {
+      bots.forEach((bot, i) => {
+        if (bot.connected) {
+          bot.emit('shake:energy', (i * 7 + packets) % 101);
+          packets++;
+        }
+      });
+    }, 200);
     await delay(simulatedRunSeconds * 1000);
-    intervals.forEach(clearInterval);
+    clearInterval(interval);
     const result = {
       mode: 'shake-existing-room',
       requestedBots: botCount,
       joined,
       joinErrors: errors,
+      shakeStartedBots: startedBots,
+      disconnectedBots: bots.filter(bot => !bot.connected).length,
       energyPacketsSent: packets,
       roomCode: existingRoomCode
     };
