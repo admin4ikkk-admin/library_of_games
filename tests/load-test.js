@@ -9,7 +9,7 @@ const raceMode = process.env.LOAD_TEST_RACE_MODE || 'solo';
 
 function connect(options = {}) {
   return io(url, {
-    transports: ['websocket'],
+    transports: ['polling', 'websocket'],
     reconnection: false,
     forceNew: true,
     timeout: 10000,
@@ -70,22 +70,33 @@ async function joinRaceBots(roomCode, mode) {
     bots.push(bot);
     const name = `Bot ${i + 1}`;
 
-    bot.on('connect_error', () => { errors++; });
-    bot.on('player:error', () => { errors++; });
+    bot.on('connect_error', error => {
+      errors++;
+      if (errors <= 3) console.error(`Bot ${i + 1} connection error:`, error.message);
+    });
+    bot.on('player:error', ({ message }) => {
+      errors++;
+      if (errors <= 3) console.error(`Bot ${i + 1} join error:`, message);
+    });
     bot.on('player:joined', () => { joined++; });
 
-    if (mode === 'team') {
-      bot.on('player:selectTeam', ({ roomCode: code, name: requestedName, teams }) => {
-        const team = teams[i % teams.length];
-        bot.emit('player:joinRoom', { roomCode: code, name: requestedName, teamId: team.id });
-      });
-      bot.emit('player:joinRoom', { roomCode, name });
-    } else {
-      bot.emit('player:joinRoom', { roomCode, name });
-    }
+    bot.once('connect', () => {
+      if (mode === 'team') {
+        bot.once('player:selectTeam', ({ roomCode: code, name: requestedName, teams }) => {
+          const team = teams[i % teams.length];
+          bot.emit('player:joinRoom', { roomCode: code, name: requestedName, teamId: team.id });
+        });
+        bot.emit('player:joinRoom', { roomCode, name });
+      } else {
+        bot.emit('player:joinRoom', { roomCode, name });
+      }
+    });
   }
 
-  await waitUntil(() => joined >= botCount || errors >= botCount, 15000);
+  await waitUntil(() => joined >= botCount || errors >= botCount, 30000);
+  if (joined < botCount) {
+    throw new Error(`Приєдналось ${joined}/${botCount} ботів; помилок/відмов: ${errors}. Перевірте код кімнати, режим і доступність Render.`);
+  }
   return { bots, joined, errors };
 }
 
@@ -108,8 +119,9 @@ async function raceScenario(mode) {
         intervals.push(interval);
       });
     });
-    console.log(`Боти приєднані до кімнати ${existingRoomCode}. Натисніть Старт у ведучому інтерфейсі.`);
+    console.log(`Боти приєднані до кімнати ${existingRoomCode} (${joined}/${botCount}). Натисніть Старт у ведучому інтерфейсі.`);
     await waitUntil(() => packets > 0, 60000);
+    if (packets === 0) throw new Error('Ведучий не запустив гонку або боти не отримали race:started.');
     await delay(5000);
     intervals.forEach(clearInterval);
     const result = {
@@ -168,8 +180,14 @@ async function shakeScenario() {
     for (let i = 0; i < botCount; i++) {
       const bot = connect();
       bots.push(bot);
-      bot.on('connect_error', () => { errors++; });
-      bot.on('shake:error', () => { errors++; });
+      bot.on('connect_error', error => {
+        errors++;
+        if (errors <= 3) console.error(`Shake bot ${i + 1} connection error:`, error.message);
+      });
+      bot.on('shake:error', ({ message }) => {
+        errors++;
+        if (errors <= 3) console.error(`Shake bot ${i + 1} join error:`, message);
+      });
       bot.on('shake:joined', () => { joined++; });
       bot.on('shake:started', () => {
         const interval = setInterval(() => {
@@ -178,11 +196,17 @@ async function shakeScenario() {
         }, 200);
         intervals.push(interval);
       });
-      bot.emit('shake:join', { code: existingRoomCode, name: `Shake Bot ${i + 1}` });
+      bot.once('connect', () => {
+        bot.emit('shake:join', { code: existingRoomCode, name: `Shake Bot ${i + 1}` });
+      });
     }
-    await waitUntil(() => joined >= botCount || errors >= botCount, 15000);
-    console.log(`Боти приєднані до трясучки ${existingRoomCode}. Натисніть Старт у ведучому інтерфейсі.`);
+    await waitUntil(() => joined >= botCount || errors >= botCount, 30000);
+    if (joined < botCount) {
+      throw new Error(`Приєдналось ${joined}/${botCount} ботів трясучки; помилок/відмов: ${errors}.`);
+    }
+    console.log(`Боти приєднані до трясучки ${existingRoomCode} (${joined}/${botCount}). Натисніть Старт у ведучому інтерфейсі.`);
     await waitUntil(() => packets > 0, 60000);
+    if (packets === 0) throw new Error('Ведучий не запустив трясучку або боти не отримали shake:started.');
     await delay(5000);
     intervals.forEach(clearInterval);
     const result = {
