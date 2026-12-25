@@ -2,85 +2,71 @@
 <html lang="uk">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport"="width=device-width,initial-scale=1,viewport-fit=cover">
-  <title>Банка побажань — гравець</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Копілка щастя</title>
   <style>
-    *{box-sizing:border-box} html,body{width:100%;height:100%;overflow:hidden} body{margin:0;background:radial-gradient(circle at 50% 70%,#09255e,#050820 62%);color:#fff;font-family:system-ui,sans-serif;display:grid;place-items:center;text-align:center;padding:12px}
-    .card{width:min(420px,96vw);max-height:100%;overflow:hidden}input{width:100%;padding:14px;border-radius:12px;border:1px solid #00f3ff66;background:#ffffff12;color:#fff;font-size:1.1rem;text-align:center;margin-bottom:12px}
-    .btn{width:100%;padding:15px;border:0;border-radius:14px;font-weight:900;font-size:1.1rem}.primary{background:linear-gradient(90deg,#00f3ff,#39ff14);color:#06122a}.hidden{display:none}
-    .battery{height:min(58vh,430px);width:min(210px,55vw);margin:12px auto;border:8px solid #fff;border-radius:24px;padding:8px;position:relative;overflow:hidden}.battery:before{content:'';position:absolute;width:52px;height:18px;background:#fff;border-radius:5px 5px 0 0;top:-25px;left:50%;transform:translateX(-50%)}
-    .charge{position:absolute;left:8px;right:8px;bottom:8px;height:0;background:linear-gradient(#39ff14,#ffe600,#ff007f);transition:height .12s}.batteryPct{position:absolute;z-index:2;inset:0;display:grid;place-items:center;font-size:3.2rem;font-weight:900;text-shadow:0 3px 10px #000}
-    #status{min-height:24px;color:#ffd166}.shakeHint{animation:pulse .55s infinite alternate}@keyframes pulse{from{transform:scale(.97)}to{transform:scale(1.03)}}
+    *{box-sizing:border-box}html,body{width:100%;height:100%;overflow:hidden}body{margin:0;color:#fff;font-family:system-ui,-apple-system,sans-serif;background:radial-gradient(circle at 50% 75%,#163f74,#07152e 62%,#030817)}
+    .glow{position:fixed;inset:-30%;background:radial-gradient(circle,#66e9ff18 0 2px,transparent 3px);background-size:38px 38px;opacity:.4;animation:drift 18s linear infinite}@keyframes drift{to{transform:translate(38px,38px)}}
+    .app{position:relative;z-index:2;height:100%;display:grid;place-items:center;padding:22px;text-align:center}.card{width:min(430px,94vw)}
+    .brand{font-weight:950;letter-spacing:.12em;color:#66e9ff}.title{font-size:clamp(2.4rem,10vw,4.2rem);line-height:.92;margin:.35em 0 .25em}.subtitle{opacity:.72;margin:0 0 24px}
+    .fields{display:grid;gap:12px}.field{width:100%;padding:17px 18px;border:2px solid #66e9ff44;border-radius:16px;background:#ffffff10;color:#fff;font-size:1.15rem;text-align:center;outline:none;transition:.2s}.field:focus{border-color:#66e9ff;box-shadow:0 0 22px #66e9ff55;transform:scale(1.01)}.field::placeholder{color:#ffffff80}
+    .btn{width:100%;border:0;border-radius:16px;padding:18px;font-weight:950;font-size:1.1rem;cursor:pointer}.primary{background:linear-gradient(100deg,#66e9ff,#55f59a);color:#07152d;box-shadow:0 12px 30px #66e9ff33}.hidden{display:none}.error{min-height:22px;color:#ffd75a;margin:10px 0 0}
+    #game{width:100%;height:100%;display:grid;grid-template-rows:auto 1fr auto;align-items:center}.hello{font-size:1.45rem;margin:10px 0}.status{min-height:24px;color:#ffd75a}.motionBtn{max-width:430px;margin:0 auto}
+    .phone-zone{position:relative;height:min(58vh,480px);display:grid;place-items:center}.phone{width:min(210px,55vw);height:min(390px,52vh);border-radius:46px;border:7px solid #dffaff;background:linear-gradient(145deg,#153b6d,#09152d);box-shadow:0 25px 55px #0009,inset 0 0 30px #66e9ff22;display:grid;place-items:center;transition:.12s}
+    .phone.shakeAnim{animation:phoneShake .28s infinite alternate}@keyframes phoneShake{from{transform:rotate(-5deg) translateX(-5px)}to{transform:rotate(5deg) translateX(5px)}}
+    .phoneIcon{font-size:4.8rem;filter:drop-shadow(0 0 18px #66e9ff)}.phoneValue{font-size:2.8rem;font-weight:1000;margin-top:-20px;color:#ffd75a}
+    .tapHint{opacity:.68;font-size:.88rem}.countReady{font-size:5rem;font-weight:1000;color:#ffd75a}
   </style>
 </head>
 <body>
-  <main class="card">
-    <section id="join">
-      <h1>🏦 Банка побажань</h1>
-      <input id="name" maxlength="16" placeholder="Твоє ім’я">
-      <input id="code" maxlength="4" inputmode="numeric" placeholder="Код кімнати">
-      <button id="joinBtn" class="btn primary">Увійти</button>
-      <p id="joinStatus"></p>
+  <div class="glow"></div>
+  <main class="app">
+    <section id="join" class="card">
+      <div class="brand">КОПІЛКА ЩАСТЯ</div>
+      <h1 class="title">Твоє ім’я</h1>
+      <p class="subtitle">Приєднайся до спільної скарбнички.</p>
+      <div class="fields"><input id="name" class="field" maxlength="16" autocomplete="nickname" placeholder="Наприклад: Владислав"><input id="code" class="field" maxlength="4" inputmode="numeric" placeholder="Код кімнати"></div>
+      <p><button id="joinBtn" class="btn primary">Увійти в копілку</button></p>
+      <p id="joinStatus" class="error"></p>
     </section>
-    <section id="game" class="hidden">
-      <h2 id="hello"></h2>
-      <button id="enable" class="btn primary">Підключити датчики</button>
-      <p id="status">Підключіть датчики перед стартом ведучого.</p>
-      <div id="battle" class="hidden">
-        <div class="battery shakeHint"><div id="charge" class="charge"></div><div id="batteryPct" class="batteryPct">0%</div></div>
+    <section id="game" class="card hidden">
+      <div><h2 id="hello" class="hello"></h2><p id="status" class="status">Підключіть датчики перед стартом ведучого.</p></div>
+      <div class="phone-zone">
+        <div id="phone" class="phone"><div><div class="phoneIcon">📱</div><div id="phoneValue" class="phoneValue">0 ₴</div></div></div>
       </div>
+      <div><button id="enable" class="btn primary motionBtn">Підключити датчики</button><p id="tapHint" class="tapHint">На iPhone дозвіл відкриється натисканням цієї кнопки.</p></div>
     </section>
-  </section>
+  </main>
   <script src="/socket.io/socket.io.js"></script>
   <script>
-    const socket=io(), params=new URLSearchParams(location.search);
-    const $=id=>document.getElementById(id);
-    let roomCode=params.get('code')||'', energy=0, pendingPulse=0, playing=false, sensors=false, last=null, lastPacket=0;
+    const socket=io(),params=new URLSearchParams(location.search),$=id=>document.getElementById(id);
+    let roomCode=params.get('code')||'',personal=0,pendingPulse=0,playing=false,last=null,lastPacket=0;
     $('code').value=roomCode;
     $('joinBtn').onclick=join;
-    function join(){roomCode=$('code').value.trim();const name=$('name').value.trim();if(!name){$('joinStatus').textContent='Введи ім’я.';return}socket.emit('shake:join',{code:roomCode,name})}
+    function join(){roomCode=$('code').value.trim();const name=$('name').value.trim();if(!name){$('joinStatus').textContent='Введи ім’я.';return}if(!roomCode){$('joinStatus').textContent='Введи код кімнати.';return}socket.emit('shake:join',{code:roomCode,name})}
     socket.on('shake:joined',({name})=>{$('join').classList.add('hidden');$('game').classList.remove('hidden');$('hello').textContent=name});
     socket.on('shake:error',({message})=>$('joinStatus').textContent=message);
-    socket.on('shake:countdown',()=>{$('status').textContent='Приготуйся!'});
-    socket.on('shake:started',()=>{playing=true;energy=0;pendingPulse=0;updateEnergy();$('battle').classList.remove('hidden');$('status').textContent='Трясіть телефон!'});
-    socket.on('shake:timer',({timeLeft})=>$('status').textContent='Залишилось: '+timeLeft+' с');
-    socket.on('shake:finished',()=>{playing=false;$('status').textContent='Раунд завершено';});
-    socket.on('shake:reset',()=>{playing=false;energy=0;updateEnergy();$('battle').classList.add('hidden');$('status').textContent='Очікуйте нового раунда.'});
-
+    socket.on('shake:countdown',({count})=>{$('status').textContent='Старт через '+count+'…'; $('phoneValue').textContent=count});
+    socket.on('shake:started',()=>{playing=true;personal=0;pendingPulse=0;updatePersonal();$('phone').classList.add('shakeAnim');$('enable').classList.add('hidden');$('tapHint').textContent='Тряси телефон сильніше!';$('status').textContent='РАУНД ПОЧАВСЯ'});
+    socket.on('shake:timer',({timeLeft})=>$('status').textContent='Залишилось '+timeLeft+' с');
+    socket.on('shake:finished',()=>{playing=false;$('phone').classList.remove('shakeAnim');$('status').textContent='Копілка заповнена!'});
+    socket.on('shake:reset',()=>{playing=false;personal=0;updatePersonal();$('phone').classList.remove('shakeAnim');$('status').textContent='Очікуйте нового раунда.'});
     async function enableMotion(){
       try{
         if(typeof DeviceMotionEvent==='undefined')throw new Error('Датчики руху недоступні');
-        if(typeof DeviceMotionEvent.requestPermission==='function'){
-          const response=await DeviceMotionEvent.requestPermission();
-          if(response!=='granted')throw new Error('Дозвіл не отримано');
-        }
-        window.addEventListener('devicemotion',onMotion);
-        sensors=true;$('enable').classList.add('hidden');$('status').textContent='Датчики підключено';
-      }catch(e){$('status').textContent=e.message||'Не вдалося підключити датчики';}
+        if(typeof DeviceMotionEvent.requestPermission==='function'){const response=await DeviceMotionEvent.requestPermission();if(response!=='granted')throw new Error('Дозвіл не отримано')}
+        window.addEventListener('devicemotion',onMotion);$('enable').classList.add('hidden');$('tapHint').textContent='Датчики готові — трясіть лише під час раунда';$('status').textContent='Датчики підключено';
+      }catch(e){$('status').textContent=e.message||'Не вдалося підключити датчики'}
     }
     $('enable').onclick=enableMotion;
     function onMotion(e){
       const a=e.accelerationIncludingGravity;if(!a)return;
-      const x=Number(a.x)||0,y=Number(a.y)||0,z=Number(a.z)||0;
-      if(!last){last={x,y,z};return}
-      const dx=Math.abs(x-last.x),dy=Math.abs(y-last.y),dz=Math.abs(z-last.z);
-      const total=dx+dy+dz;last={x,y,z};
-      if(playing && total>12){
-        const pulse=Math.max(.3,Math.min(2.5,total/12*.55));
-        energy+=pulse;
-        pendingPulse+=pulse;
-        updateEnergy();
-      }
-      const now=Date.now();
-      if(now-lastPacket>200){
-        if(pendingPulse>0){
-          socket.emit('shake:energy',pendingPulse);
-          pendingPulse=0;
-        }
-        lastPacket=now;
-      }
+      const x=Number(a.x)||0,y=Number(a.y)||0,z=Number(a.z)||0;if(!last){last={x,y,z};return}
+      const total=Math.abs(x-last.x)+Math.abs(y-last.y)+Math.abs(z-last.z);last={x,y,z};
+      if(playing&&total>10){const pulse=Math.max(.15,Math.min(2,total/18));personal+=pulse;pendingPulse+=pulse;updatePersonal()}
+      const now=Date.now();if(now-lastPacket>200){if(pendingPulse>0){socket.emit('shake:energy',pendingPulse);pendingPulse=0}lastPacket=now}
     }
-    function updateEnergy(){const value=Math.round(energy);$('batteryPct').textContent=value+' p';$('charge').style.height=Math.min(100,value/5)+'%';}
+    function updatePersonal(){ $('phoneValue').textContent=Math.round(personal*100)+' ₴'; }
   </script>
 </body>
 </html>
