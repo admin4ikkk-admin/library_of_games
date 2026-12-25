@@ -678,17 +678,29 @@
 
     function openShake() {
       sessionStorage.setItem(ACTIVE_GAME_KEY, 'shake');
+      tunnelFrame.dataset.game = 'shake';
       tunnelFrame.src = '/shake.html';
       tunnelFrame.classList.add('open');
     }
 
     function closeTunnel() {
       sessionStorage.removeItem(ACTIVE_GAME_KEY);
+      delete tunnelFrame.dataset.game;
       tunnelFrame.classList.remove('open');
       tunnelFrame.src = 'about:blank';
     }
 
+    tunnelFrame.addEventListener('load', () => {
+      if (tunnelFrame.dataset.game === 'shake' && tunnelFrame.contentWindow) {
+        tunnelFrame.contentWindow.postMessage({
+          type: 'shake:auth',
+          password: sessionStorage.getItem(AUTH_STORAGE_KEY) || ''
+        }, '*');
+      }
+    });
+
     window.addEventListener('message', (e) => {
+      if (e.source !== tunnelFrame.contentWindow) return;
       if (e.data === 'tunnel:back') {
         closeTunnel();
       } else if (e.data === 'tunnel:fullscreen') {

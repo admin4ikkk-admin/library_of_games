@@ -38,7 +38,7 @@
     let roomCode=params.get('code')||'', energy=0, pendingPulse=0, playing=false, sensors=false, last=null, lastPacket=0;
     $('code').value=roomCode;
     $('joinBtn').onclick=join;
-    function join(){roomCode=$('code').value.trim();socket.emit('shake:join',{code:roomCode,name:$('name').value.trim()})}
+    function join(){roomCode=$('code').value.trim();const name=$('name').value.trim();if(!name){$('joinStatus').textContent='Введи ім’я.';return}socket.emit('shake:join',{code:roomCode,name})}
     socket.on('shake:joined',({name})=>{$('join').classList.add('hidden');$('game').classList.remove('hidden');$('hello').textContent=name});
     socket.on('shake:error',({message})=>$('joinStatus').textContent=message);
     socket.on('shake:countdown',()=>{$('status').textContent='Приготуйся!'});
