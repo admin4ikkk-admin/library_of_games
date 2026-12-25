@@ -6,6 +6,7 @@ const botCount = Number(process.env.LOAD_TEST_BOTS || 100);
 const scenario = process.argv[2] || 'all';
 const existingRoomCode = process.env.LOAD_TEST_ROOM_CODE;
 const raceMode = process.env.LOAD_TEST_RACE_MODE || 'solo';
+const simulatedRunSeconds = Number(process.env.LOAD_TEST_SECONDS || 50);
 
 function connect(options = {}) {
   return io(url, {
@@ -122,7 +123,7 @@ async function raceScenario(mode) {
     console.log(`Боти приєднані до кімнати ${existingRoomCode} (${joined}/${botCount}). Натисніть Старт у ведучому інтерфейсі.`);
     await waitUntil(() => packets > 0, 60000);
     if (packets === 0) throw new Error('Ведучий не запустив гонку або боти не отримали race:started.');
-    await delay(5000);
+    await delay(simulatedRunSeconds * 1000);
     intervals.forEach(clearInterval);
     const result = {
       mode,
@@ -153,7 +154,7 @@ async function raceScenario(mode) {
     });
   }, 100);
 
-  await delay(5000);
+  await delay(simulatedRunSeconds * 1000);
   clearInterval(interval);
   await delay(500);
 
@@ -207,7 +208,7 @@ async function shakeScenario() {
     console.log(`Боти приєднані до трясучки ${existingRoomCode} (${joined}/${botCount}). Натисніть Старт у ведучому інтерфейсі.`);
     await waitUntil(() => packets > 0, 60000);
     if (packets === 0) throw new Error('Ведучий не запустив трясучку або боти не отримали shake:started.');
-    await delay(5000);
+    await delay(simulatedRunSeconds * 1000);
     intervals.forEach(clearInterval);
     const result = {
       mode: 'shake-existing-room',
@@ -253,7 +254,7 @@ async function shakeScenario() {
     });
   }, 200);
 
-  await delay(5000);
+  await delay(simulatedRunSeconds * 1000);
   clearInterval(interval);
   await delay(500);
 
