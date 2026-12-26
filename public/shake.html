@@ -184,6 +184,7 @@ function init(){
     piggy.position.sub(center);
     const scale=5.35/Math.max(size.x,size.y,size.z);
     piggy.scale.setScalar(scale);
+    piggy.position.multiplyScalar(scale);
     piggy.position.y=-0.55;
     piggy.rotation.y=-0.18;
     scene.add(piggy);
