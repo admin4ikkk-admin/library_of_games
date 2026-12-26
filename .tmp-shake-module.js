@@ -24,7 +24,7 @@ function init(){
   const width=Math.max(300,host.clientWidth||620);
   const height=Math.max(300,host.clientHeight||690);
   camera=new THREE.PerspectiveCamera(32,width/height,.1,100);
-  camera.position.set(0,1.15,9.9);
+  camera.position.set(0,1.05,11.1);
   camera.lookAt(0,.15,0);
   renderer=new THREE.WebGLRenderer({alpha:true,antialias:true});
   renderer.setPixelRatio(Math.min(devicePixelRatio,2));
@@ -44,7 +44,7 @@ function init(){
     const size=new THREE.Vector3();box.getSize(size);
     const center=new THREE.Vector3();box.getCenter(center);
     piggy.position.sub(center);
-    const scale=4.85/Math.max(size.x,size.y,size.z);
+    const scale=4.55/Math.max(size.x,size.y,size.z);
     piggy.scale.setScalar(scale);
     piggy.rotation.y=-0.18;
     scene.add(piggy);
@@ -79,8 +79,8 @@ function makeBill(){
   const front=new THREE.Mesh(new THREE.PlaneGeometry(1.12,.42),faceMat);front.position.z=.041;group.add(front);
   const back=front.clone();back.rotation.y=Math.PI;back.position.z=-.041;group.add(back);
   group.rotation.set(Math.random()*1.2,Math.random()*Math.PI,Math.random()*1.2);
-  group.position.set((Math.random()-.5)*1.25,5.3+Math.random()*1.2,(Math.random()-.5)*.55);
-  scene.add(group);falling.push({object:group,vy:-.025-Math.random()*.018,spin:(Math.random()-.5)*.08});
+  group.position.set((Math.random()-.5)*1.05,6.1+Math.random()*1.25,(Math.random()-.5)*.42);
+  scene.add(group);falling.push({object:group,vy:-.015-Math.random()*.012,spin:(Math.random()-.5)*.065});
   if(falling.length>55){const old=falling.shift();scene.remove(old.object)}
 }
 
@@ -91,9 +91,9 @@ function makeCoin(){
   const faceMat=new THREE.MeshStandardMaterial({map:makeSignTexture('в‚ї','#f5a623','#fff4ce'),metalness:.4,roughness:.28,emissive:0xb86a00,emissiveIntensity:.12});
   const face=new THREE.Mesh(new THREE.CircleGeometry(.21,32),faceMat);face.position.z=.031;group.add(face);
   const back=face.clone();back.position.z=-.031;back.rotation.y=Math.PI;group.add(back);
-  group.position.set((Math.random()-.5)*2.2,5.4,(Math.random()-.5)*1.1);
+  group.position.set((Math.random()-.5)*1.2,6.1,(Math.random()-.5)*.45);
   group.rotation.set(Math.random()*Math.PI,Math.random()*Math.PI,Math.random()*Math.PI);
-  scene.add(group);falling.push({object:group,vy:-.032-Math.random()*.015,spin:.12});
+  scene.add(group);falling.push({object:group,vy:-.018-Math.random()*.012,spin:.12});
   if(falling.length>55){const old=falling.shift();scene.remove(old.object)}
 }
 
@@ -102,7 +102,7 @@ function animate(){
   if(piggy)piggy.rotation.y=(piggy.rotation.y+0.0038)%(Math.PI*2);
   for(let i=falling.length-1;i>=0;i--){
     const item=falling[i];item.object.position.y+=item.vy;item.object.rotation.z+=item.spin*.025;
-    if(item.object.position.y<-1.1 || Math.abs(item.object.position.x)>2.9){scene.remove(item.object);falling.splice(i,1)}
+    if(item.object.position.y<-2.2 || Math.abs(item.object.position.x)>2.9){scene.remove(item.object);falling.splice(i,1)}
   }
   renderer.render(scene,camera);
 }
