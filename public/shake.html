@@ -34,7 +34,7 @@
     .bank-stage{height:100%;display:grid;place-items:center;position:relative}.bank-glow{position:absolute;width:min(680px,70vw);height:90%;border-radius:50%;background:#66e9ff10;filter:blur(35px)}
     #threeStage{width:min(620px,48vw);height:min(690px,76vh);position:relative;z-index:2}#threeStage canvas{width:100%!important;height:100%!important;display:block}
     #modelFallback{position:absolute;inset:0;display:grid;place-items:center;color:#66e9ff99;text-align:center;font-size:.85rem}
-    .modelCredit{position:absolute;z-index:3;right:8px;bottom:4px;font-size:.58rem;opacity:.55}
+    .modelCredit{position:absolute;z-index:3;right:8px;bottom:4px;font-size:.48rem;opacity:.12;pointer-events:none}
     .pig{position:relative;width:min(560px,46vw);height:min(650px,73vh);filter:drop-shadow(0 32px 30px #000b)}
     .body{position:absolute;left:8%;right:8%;bottom:4%;height:78%;border-radius:46% 46% 20% 20%/25% 25% 18% 18%;background:radial-gradient(circle at 32% 22%,#fff9 0 2%,transparent 3%),linear-gradient(120deg,#ff9bc2,#ff4fa3 48%,#be1d72);border:5px solid #ffc1dc;box-shadow:inset 18px 0 30px #fff5,inset -22px 0 34px #6d082e55}
     .body:after{content:"";position:absolute;inset:8% 11%;border-radius:50%;border:2px solid #fff2}
@@ -43,7 +43,8 @@
     .coin-slot{position:absolute;z-index:12;width:34%;height:10%;left:33%;top:-2%;border:8px solid #ffd75a;border-radius:50%;background:#55243f;box-shadow:0 8px 12px #0007}.leg{position:absolute;z-index:-1;width:22%;height:18%;bottom:-8%;border-radius:18%;background:#bd286f}.leg.l{left:18%}.leg.r{right:18%}.tail{position:absolute;right:-12%;top:30%;width:20%;height:16%;border:8px solid #ff9ec8;border-left-color:transparent;border-radius:50%;transform:rotate(25deg)}
     #money{position:absolute;z-index:9;left:13%;right:13%;bottom:12%;height:58%;overflow:hidden}.bill,.coin{position:absolute;animation:dropIn .7s cubic-bezier(.2,.75,.25,1) both}.bill{width:62px;height:29px;border-radius:4px;border:2px solid #efffd1;background:linear-gradient(135deg,#91d27d,#dff4ae);color:#39721f;font-size:.5rem;font-weight:900;display:grid;place-items:center;box-shadow:0 4px 7px #0006}.coin{width:29px;height:29px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff1a4,#d89e20 58%,#805408);border:2px solid #ffe083}@keyframes dropIn{0%{transform:translateY(-540px) rotate(-28deg);opacity:0}72%{transform:translateY(18px) rotate(8deg);opacity:1}100%{transform:translateY(0) rotate(var(--r,0deg));opacity:1}}
     .confetti{position:absolute;z-index:100;width:9px;height:15px;top:-20px;animation:confetti 2.8s linear infinite}@keyframes confetti{to{transform:translateY(110vh) rotate(720deg)}}
-    .countdown{font-size:min(52vw,360px);line-height:.8;font-weight:1000;color:#ffd75a;text-shadow:0 0 18px #fff,0 0 55px #ff9d00;animation:countPop .78s ease-out}@keyframes countPop{0%{transform:scale(.25);opacity:0}55%{transform:scale(1.16);opacity:1}100%{transform:scale(1);opacity:1}}.finished-card{width:min(820px,94vw);text-align:center;background:#09182af2;border:1px solid #66e9ff55;border-radius:32px;padding:30px}.finished-card h1{font-size:clamp(3.2rem,7vw,6.5rem);margin:.15em}.finalAmount{font-size:clamp(3.5rem,8vw,7.8rem);font-weight:1000;color:#ffd75a}
+    .countdown{font-size:min(52vw,360px);line-height:.8;font-weight:1000;color:#ffd75a;text-shadow:0 0 18px #fff,0 0 55px #ff9d00;animation:countPop .78s ease-out}@keyframes countPop{0%{transform:scale(.25);opacity:0}55%{transform:scale(1.16);opacity:1}100%{transform:scale(1);opacity:1}}
+    .finished-card{position:relative;width:min(820px,94vw);min-height:620px;text-align:center;background:radial-gradient(circle at 50% 18%,rgba(102,233,255,.18),transparent 34%),#09182af2;border:1px solid #66e9ff55;border-radius:32px;padding:42px 48px 34px;box-shadow:0 35px 90px #000b;overflow:hidden}.finished-card:before{content:"";position:absolute;inset:-40%;background:conic-gradient(from 90deg,transparent,#66e9ff12,transparent,#ffd75a12,transparent);animation:finishSpin 18s linear infinite}.finish-content{position:relative;z-index:2}.finish-eyebrow{color:#66e9ff;font-weight:950;letter-spacing:.28em}.finish-title{font-family:Georgia,'Times New Roman',serif;font-size:clamp(3.1rem,6vw,5.8rem);line-height:.88;margin:.2em 0}.finish-title span{display:block;color:#ffd75a;text-shadow:0 0 24px #ffd75a88}.finalAmount{font-size:clamp(3.8rem,7vw,7.2rem);font-weight:1000;color:#fff;text-shadow:0 0 28px #66e9ff88}.finish-actions{display:flex;justify-content:center;gap:18px;margin-top:30px}.finish-actions .btn{min-width:210px;min-height:58px}.modal-overlay{position:fixed;inset:0;z-index:1000;display:none;align-items:center;justify-content:center;background:#020817cc;backdrop-filter:blur(10px)}.modal-overlay.open{display:flex}.leaders-modal{width:min(620px,92vw);max-height:78vh;background:#09182af4;border:1px solid #66e9ff55;border-radius:24px;padding:24px;box-shadow:0 30px 90px #000}.leaders-modal header{display:flex;align-items:center;justify-content:space-between}.leaders-modal h2{margin:0}.modal-close{width:42px;height:42px;border-radius:50%;border:1px solid #ffffff44;background:#ffffff12;color:#fff;font-size:1.4rem;cursor:pointer}.leaders-list{display:grid;gap:8px;margin-top:18px;max-height:55vh;overflow:auto}.leader-row{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:10px;padding:12px 14px;border:1px solid #66e9ff33;border-radius:14px;background:#ffffff0b}.leader-place{font-weight:1000;color:#ffd75a}.leader-name{text-align:left;font-weight:900}.leader-value{text-align:right;font-weight:1000;color:#66e9ff}@keyframes finishSpin{to{transform:rotate(360deg)}}
     @media(max-width:900px){.lobby-layout{grid-template-columns:1fr 300px}.qr-panel{padding:12px}#qr{width:min(330px,58vh);height:min(330px,58vh)}.game-stage{grid-template-columns:280px 1fr}.pig{width:430px}.timer{font-size:5.5rem}.side-decor{display:none}}
   </style>
 </head>
@@ -56,10 +57,11 @@
   <section id="lobby" class="screen"><div class="lobby-layout"><div class="qr-panel"><h2>Підключаймося за QR-кодом</h2><div id="qr"></div><div class="room-code"><span>Код кімнати:</span><b id="code">----</b></div></div><aside class="players-panel"><h2>Наші учасники <span class="player-count" id="playerCount">(0)</span></h2><div id="players"><div class="players-empty">Очікуємо учасників…</div></div><button id="start" class="btn primary start-fill" disabled>Наповнювати копілку</button></aside></div></section>
   <section id="countdown" class="screen"><div id="countdown" class="countdown">3</div></section>
   <section id="playing" class="screen"><div class="game-stage"><div class="wish-copy"><div class="timer" id="timer">0:30</div><div class="amount-label">СПІЛЬНИЙ ВНЕСОК</div><div class="amount" id="amount">0 ₴</div><p>Тряси телефон і дивись, як щастя падає в копілку!</p></div><div class="bank-stage"><div class="bank-glow"></div><div id="threeStage"><div id="modelFallback">Завантаження 3D-копілки…</div><div class="modelCredit">Piggy Bank — mistour (CC-BY 4.0)</div></div></div></div></section>
-  <section id="finished" class="screen"><div class="finished-card"><div class="eyebrow">ФІНАЛЬНИЙ ВНЕСОК</div><h1>Щастя накопичено!</h1><div class="finalAmount" id="finalAmount">0 ₴</div><p><button id="again" class="btn primary">Ще раз</button></p></div></section>
+  <section id="finished" class="screen"><div class="finished-card"><div class="finish-content"><div class="finish-eyebrow">ФІНАЛЬНИЙ ВНЕСОК</div><h1 class="finish-title">Ми створили<span>святкову магію</span></h1><div class="finalAmount" id="finalAmount">0 ₴</div><div class="finish-actions"><button id="leadersBtn" class="btn primary">Лідери</button><button id="homeBtn" class="btn ghost">На головну</button></div></div></div></section>
+  <div id="leadersModal" class="modal-overlay" role="dialog" aria-modal="true"><div class="leaders-modal"><header><h2>Лідери копілки</h2><button id="closeLeaders" class="modal-close" aria-label="Закрити">&times;</button></header><div id="leadersList" class="leaders-list"></div></div></div>
   <script src="/socket.io/socket.io.js"></script>
   <script>
-    const socket=io(),$=id=>document.getElementById(id);let players=[],hostAuthenticated=false,pendingCreate=null,shakePassword='',lastMoney=0;
+    const socket=io(),$=id=>document.getElementById(id);    let players=[],hostAuthenticated=false,pendingCreate=null,shakePassword='',lastMoney=0,goHomeAfterReset=false;
     for(let i=0;i<24;i++){const o=document.createElement('i');o.className='orb';o.style.left=Math.random()*100+'%';o.style.animationDuration=(5+Math.random()*8)+'s';o.style.animationDelay=(-Math.random()*10)+'s';$('world').appendChild(o)}
     function screen(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));$(id).classList.add('active')}
     function auth(){if(shakePassword)socket.emit('host:auth',shakePassword)}socket.on('connect',auth);
@@ -101,8 +103,26 @@
         detail: { amount: Number(amount) || 0 }
       }));
     });
-    socket.on('shake:finished',({amount})=>{updateMoney(amount);$('finalAmount').textContent=formatMoney(amount);screen('finished');confetti()});
-    $('again').onclick=()=>socket.emit('shake:reset');socket.on('shake:reset',()=>screen('lobby'));
+    socket.on('shake:finished',({amount,leaderboard=[]})=>{
+      updateMoney(amount);
+      $('finalAmount').textContent=formatMoney(amount);
+      window.shakeLeaderboard=leaderboard||[];
+      renderLeaders();
+      screen('finished');
+      confetti();
+    });
+    $('leadersBtn').onclick=()=>$('leadersModal').classList.add('open');
+    $('closeLeaders').onclick=()=>$('leadersModal').classList.remove('open');
+    $('leadersModal').onclick=e=>{if(e.target===$('leadersModal'))$('leadersModal').classList.remove('open')};
+    $('homeBtn').onclick=()=>{goHomeAfterReset=true;socket.emit('shake:reset')};
+    socket.on('shake:reset',()=>{
+      if(goHomeAfterReset){goHomeAfterReset=false;screen('setup')}
+      else screen('lobby');
+    });
+    function renderLeaders(){
+      const list=window.shakeLeaderboard||[];
+      $('leadersList').innerHTML=list.length?list.map((p,i)=>`<div class="leader-row"><div class="leader-place">${i+1}</div><div class="leader-name">${escapeHtml(p.name)}</div><div class="leader-value">${formatMoney(p.amount)}</div></div>`).join(''):'<div class="players-empty">Немає даних про внески.</div>';
+    }
     function formatMoney(v){return new Intl.NumberFormat('uk-UA').format(Math.round(v))+' ₴'}
     function updateMoney(amount){amount=Number(amount)||0;$('amount').textContent=formatMoney(amount)}
     function confetti(){for(let i=0;i<70;i++){const c=document.createElement('i');c.className='confetti';c.style.left=Math.random()*100+'%';c.style.background=['#ffd75a','#55f59a','#66e9ff','#ff4fa3'][i%4];c.style.animationDelay=(-Math.random()*2)+'s';document.body.appendChild(c);setTimeout(()=>c.remove(),3300)}}
@@ -134,7 +154,8 @@ function init(){
   const width=Math.max(300,host.clientWidth||620);
   const height=Math.max(300,host.clientHeight||690);
   camera=new THREE.PerspectiveCamera(32,width/height,.1,100);
-  camera.position.set(0,2.2,8.5);
+  camera.position.set(0,1.1,10.8);
+  camera.lookAt(0,.15,0);
   renderer=new THREE.WebGLRenderer({alpha:true,antialias:true});
   renderer.setPixelRatio(Math.min(devicePixelRatio,2));
   renderer.setSize(width,height,false);
@@ -153,7 +174,7 @@ function init(){
     const size=new THREE.Vector3();box.getSize(size);
     const center=new THREE.Vector3();box.getCenter(center);
     piggy.position.sub(center);
-    const scale=5.2/Math.max(size.x,size.y,size.z);
+    const scale=4.35/Math.max(size.x,size.y,size.z);
     piggy.scale.setScalar(scale);
     piggy.rotation.y=-0.18;
     scene.add(piggy);
@@ -171,12 +192,22 @@ function init(){
   animate();
 }
 
+function makeSignTexture(symbol, background, foreground){
+  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=512;
+  const ctx=canvas.getContext('2d');ctx.fillStyle=background;ctx.fillRect(0,0,512,512);
+  ctx.strokeStyle=foreground;ctx.lineWidth=18;ctx.strokeRect(32,32,448,448);
+  ctx.fillStyle=foreground;ctx.font='bold 260px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(symbol,256,270);
+  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;return texture;
+}
+
 function makeBill(){
   const group=new THREE.Group();
-  const mat=new THREE.MeshStandardMaterial({color:0x78bd63,roughness:.55,metalness:.08});
-  const mesh=new THREE.Mesh(new THREE.BoxGeometry(1.15,.045,.48),mat);group.add(mesh);
-  const border=new THREE.Mesh(new THREE.BoxGeometry(.98,.052,.34),new THREE.MeshStandardMaterial({color:0xdff3ad,roughness:.6}));
-  border.position.y=.012;group.add(border);
+  const front=new THREE.Mesh(
+    new THREE.PlaneGeometry(1.18,.48),
+    new THREE.MeshStandardMaterial({map:makeSignTexture('$','#62cf54','#ffffff'),emissive:0x2fbd43,emissiveIntensity:.18,roughness:.45})
+  );
+  const back=front.clone();back.rotation.y=Math.PI;back.position.z=-.012;
+  front.position.z=.012;group.add(front,back);
   group.rotation.set(Math.random()*1.2,Math.random()*Math.PI,Math.random()*1.2);
   group.position.set((Math.random()-.5)*2.4,5.3+Math.random()*1.2,(Math.random()-.5)*1.2);
   scene.add(group);falling.push({object:group,vy:-.025-Math.random()*.018,spin:(Math.random()-.5)*.08});
@@ -184,8 +215,15 @@ function makeBill(){
 }
 
 function makeCoin(){
-  const coin=new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,.055,24),new THREE.MeshStandardMaterial({color:0xe8bb42,metalness:.78,roughness:.28}));
-  coin.rotation.x=Math.PI/2;coin.position.set((Math.random()-.5)*2.2,5.4,(Math.random()-.5)*1.1);scene.add(coin);falling.push({object:coin,vy:-.032-Math.random()*.015,spin:.12});
+  const group=new THREE.Group();
+  const edge=new THREE.Mesh(new THREE.CylinderGeometry(.23,.23,.055,32),new THREE.MeshStandardMaterial({color:0xf5a623,metalness:.72,roughness:.25}));
+  edge.rotation.x=Math.PI/2;group.add(edge);
+  const faceMat=new THREE.MeshStandardMaterial({map:makeSignTexture('₿','#f5a623','#fff4ce'),metalness:.4,roughness:.28,emissive:0xb86a00,emissiveIntensity:.12});
+  const face=new THREE.Mesh(new THREE.CircleGeometry(.21,32),faceMat);face.position.z=.031;group.add(face);
+  const back=face.clone();back.position.z=-.031;back.rotation.y=Math.PI;group.add(back);
+  group.position.set((Math.random()-.5)*2.2,5.4,(Math.random()-.5)*1.1);
+  group.rotation.set(Math.random()*Math.PI,Math.random()*Math.PI,Math.random()*Math.PI);
+  scene.add(group);falling.push({object:group,vy:-.032-Math.random()*.015,spin:.12});
   if(falling.length>55){const old=falling.shift();scene.remove(old.object)}
 }
 

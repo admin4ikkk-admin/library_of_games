@@ -24,7 +24,8 @@ function init(){
   const width=Math.max(300,host.clientWidth||620);
   const height=Math.max(300,host.clientHeight||690);
   camera=new THREE.PerspectiveCamera(32,width/height,.1,100);
-  camera.position.set(0,2.2,8.5);
+  camera.position.set(0,1.1,10.8);
+  camera.lookAt(0,.15,0);
   renderer=new THREE.WebGLRenderer({alpha:true,antialias:true});
   renderer.setPixelRatio(Math.min(devicePixelRatio,2));
   renderer.setSize(width,height,false);
@@ -43,7 +44,7 @@ function init(){
     const size=new THREE.Vector3();box.getSize(size);
     const center=new THREE.Vector3();box.getCenter(center);
     piggy.position.sub(center);
-    const scale=5.2/Math.max(size.x,size.y,size.z);
+    const scale=4.35/Math.max(size.x,size.y,size.z);
     piggy.scale.setScalar(scale);
     piggy.rotation.y=-0.18;
     scene.add(piggy);
@@ -61,12 +62,22 @@ function init(){
   animate();
 }
 
+function makeSignTexture(symbol, background, foreground){
+  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=512;
+  const ctx=canvas.getContext('2d');ctx.fillStyle=background;ctx.fillRect(0,0,512,512);
+  ctx.strokeStyle=foreground;ctx.lineWidth=18;ctx.strokeRect(32,32,448,448);
+  ctx.fillStyle=foreground;ctx.font='bold 260px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(symbol,256,270);
+  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;return texture;
+}
+
 function makeBill(){
   const group=new THREE.Group();
-  const mat=new THREE.MeshStandardMaterial({color:0x78bd63,roughness:.55,metalness:.08});
-  const mesh=new THREE.Mesh(new THREE.BoxGeometry(1.15,.045,.48),mat);group.add(mesh);
-  const border=new THREE.Mesh(new THREE.BoxGeometry(.98,.052,.34),new THREE.MeshStandardMaterial({color:0xdff3ad,roughness:.6}));
-  border.position.y=.012;group.add(border);
+  const front=new THREE.Mesh(
+    new THREE.PlaneGeometry(1.18,.48),
+    new THREE.MeshStandardMaterial({map:makeSignTexture('$','#62cf54','#ffffff'),emissive:0x2fbd43,emissiveIntensity:.18,roughness:.45})
+  );
+  const back=front.clone();back.rotation.y=Math.PI;back.position.z=-.012;
+  front.position.z=.012;group.add(front,back);
   group.rotation.set(Math.random()*1.2,Math.random()*Math.PI,Math.random()*1.2);
   group.position.set((Math.random()-.5)*2.4,5.3+Math.random()*1.2,(Math.random()-.5)*1.2);
   scene.add(group);falling.push({object:group,vy:-.025-Math.random()*.018,spin:(Math.random()-.5)*.08});
@@ -74,8 +85,15 @@ function makeBill(){
 }
 
 function makeCoin(){
-  const coin=new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,.055,24),new THREE.MeshStandardMaterial({color:0xe8bb42,metalness:.78,roughness:.28}));
-  coin.rotation.x=Math.PI/2;coin.position.set((Math.random()-.5)*2.2,5.4,(Math.random()-.5)*1.1);scene.add(coin);falling.push({object:coin,vy:-.032-Math.random()*.015,spin:.12});
+  const group=new THREE.Group();
+  const edge=new THREE.Mesh(new THREE.CylinderGeometry(.23,.23,.055,32),new THREE.MeshStandardMaterial({color:0xf5a623,metalness:.72,roughness:.25}));
+  edge.rotation.x=Math.PI/2;group.add(edge);
+  const faceMat=new THREE.MeshStandardMaterial({map:makeSignTexture('в‚ї','#f5a623','#fff4ce'),metalness:.4,roughness:.28,emissive:0xb86a00,emissiveIntensity:.12});
+  const face=new THREE.Mesh(new THREE.CircleGeometry(.21,32),faceMat);face.position.z=.031;group.add(face);
+  const back=face.clone();back.position.z=-.031;back.rotation.y=Math.PI;group.add(back);
+  group.position.set((Math.random()-.5)*2.2,5.4,(Math.random()-.5)*1.1);
+  group.rotation.set(Math.random()*Math.PI,Math.random()*Math.PI,Math.random()*Math.PI);
+  scene.add(group);falling.push({object:group,vy:-.032-Math.random()*.015,spin:.12});
   if(falling.length>55){const old=falling.shift();scene.remove(old.object)}
 }
 

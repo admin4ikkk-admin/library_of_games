@@ -1,5 +1,5 @@
 
-    const socket=io(),$=id=>document.getElementById(id);let players=[],hostAuthenticated=false,pendingCreate=null,shakePassword='',lastMoney=0;
+    const socket=io(),$=id=>document.getElementById(id);    let players=[],hostAuthenticated=false,pendingCreate=null,shakePassword='',lastMoney=0,goHomeAfterReset=false;
     for(let i=0;i<24;i++){const o=document.createElement('i');o.className='orb';o.style.left=Math.random()*100+'%';o.style.animationDuration=(5+Math.random()*8)+'s';o.style.animationDelay=(-Math.random()*10)+'s';$('world').appendChild(o)}
     function screen(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));$(id).classList.add('active')}
     function auth(){if(shakePassword)socket.emit('host:auth',shakePassword)}socket.on('connect',auth);
@@ -41,8 +41,26 @@
         detail: { amount: Number(amount) || 0 }
       }));
     });
-    socket.on('shake:finished',({amount})=>{updateMoney(amount);$('finalAmount').textContent=formatMoney(amount);screen('finished');confetti()});
-    $('again').onclick=()=>socket.emit('shake:reset');socket.on('shake:reset',()=>screen('lobby'));
+    socket.on('shake:finished',({amount,leaderboard=[]})=>{
+      updateMoney(amount);
+      $('finalAmount').textContent=formatMoney(amount);
+      window.shakeLeaderboard=leaderboard||[];
+      renderLeaders();
+      screen('finished');
+      confetti();
+    });
+    $('leadersBtn').onclick=()=>$('leadersModal').classList.add('open');
+    $('closeLeaders').onclick=()=>$('leadersModal').classList.remove('open');
+    $('leadersModal').onclick=e=>{if(e.target===$('leadersModal'))$('leadersModal').classList.remove('open')};
+    $('homeBtn').onclick=()=>{goHomeAfterReset=true;socket.emit('shake:reset')};
+    socket.on('shake:reset',()=>{
+      if(goHomeAfterReset){goHomeAfterReset=false;screen('setup')}
+      else screen('lobby');
+    });
+    function renderLeaders(){
+      const list=window.shakeLeaderboard||[];
+      $('leadersList').innerHTML=list.length?list.map((p,i)=>`<div class="leader-row"><div class="leader-place">${i+1}</div><div class="leader-name">${escapeHtml(p.name)}</div><div class="leader-value">${formatMoney(p.amount)}</div></div>`).join(''):'<div class="players-empty">РќРµРјР°С” РґР°РЅРёС… РїСЂРѕ РІРЅРµСЃРєРё.</div>';
+    }
     function formatMoney(v){return new Intl.NumberFormat('uk-UA').format(Math.round(v))+' в‚ґ'}
     function updateMoney(amount){amount=Number(amount)||0;$('amount').textContent=formatMoney(amount)}
     function confetti(){for(let i=0;i<70;i++){const c=document.createElement('i');c.className='confetti';c.style.left=Math.random()*100+'%';c.style.background=['#ffd75a','#55f59a','#66e9ff','#ff4fa3'][i%4];c.style.animationDelay=(-Math.random()*2)+'s';document.body.appendChild(c);setTimeout(()=>c.remove(),3300)}}

@@ -171,10 +171,19 @@ function finishShakeRoom(code) {
   clearShakeIntervals(room);
   const totalPoints = Object.values(room.players).reduce((sum, player) => sum + (Number(player.energy) || 0), 0);
   const amount = Math.round(totalPoints * 100);
+  const leaderboard = Object.values(room.players)
+    .map(player => ({
+      id: player.id,
+      name: player.name,
+      points: Number(player.energy) || 0,
+      amount: Math.round((Number(player.energy) || 0) * 100)
+    }))
+    .sort((a, b) => b.points - a.points);
   io.to(code).emit('shake:finished', {
     totalPoints,
     amount,
-    fullCapacity: 70000
+    fullCapacity: 70000,
+    leaderboard
   });
 }
 
