@@ -148,6 +148,8 @@ const ICONS = ['🚀', '🏎️', '⚡', '🔥', '🛸', '🐺', '🦁', '🐉',
 const TEAM_ICONS = ['🔥', '⚡', '🚀', '💎', '👑', '🐉', '🦁', '🛸'];
 const NEON_COLORS = ['#00f3ff', '#ff007f', '#39ff14', '#ffe600', '#bf00ff', '#ff6600', '#00ffcc', '#ff3366'];
 const shakeRooms = {};
+const auctionRooms = {};
+const pixelRooms = {};
 
 function generateShakeRoomCode() {
   let code;
@@ -781,7 +783,165 @@ io.on('connection', (socket) => {
     io.to(room.hostId).emit('shake:playersUpdated', Object.values(room.players));
   });
 
+  // --- Грошовий аукціон ---
+  const auctionDefaultLots = () => [
+    { id: 'a1', title: 'Золота картоплина', secret: 'Її знайшли у мішку з звичайною картоплею.', startPrice: 50 },
+    { id: 'a2', title: 'Капелюх невидимості', secret: 'Невеликий недолік: він невидимий, а тому й не існує.', startPrice: 50 },
+    { id: 'a3', title: 'VIP-квиток на Червону планету', secret: 'Марс може не отримувати сигналів з цієї планети.', startPrice: 100 },
+    { id: 'a4', title: 'Одна таємна акція', secret: 'Це акція підтримки місцевого клубу настільних ігор.', startPrice: 50 }
+  ];
+  function auctionCode() {
+    let code;
+    do code = String(1000 + Math.floor(Math.random() * 9000)); while (auctionRooms[code]);
+    return code;
+  }
+  function auctionPublic(room) {
+    return {
+      code: room.code, state: room.state, balance: room.startBalance,
+      players: Object.values(room.players).map(p => ({ id: p.id, name: p.name, balance: p.balance, wins: p.wins })),
+      lots: room.lots, currentLot: room.currentLot,
+      highestBid: room.highestBid, leaderId: room.leaderId, leaderName: room.leaderName,
+      timeLeft: room.timeLeft
+    };
+  }
+  function auctionEmit(room) { io.to(room.code).emit('auction:state', auctionPublic(room)); io.to(room.hostId).emit('auction:hostState', auctionPublic(room)); }
+  function auctionStop(room) { if (room.timer) clearInterval(room.timer); room.timer = null; }
+  function auctionSell(room) {
+    if (!room || room.state !== 'bidding') return;
+    auctionStop(room);
+    const lot = room.currentLot;
+    if (lot && room.leaderId && room.highestBid > 0) {
+      lot.winnerId = room.leaderId; lot.winnerName = room.leaderName; lot.finalPrice = room.highestBid;
+      const player = room.players[room.leaderId];
+      if (player) { player.balance -= room.highestBid; player.wins.push({ id: lot.id, title: lot.title, price: room.highestBid }); }
+    }
+    room.state = 'lot_sold';
+    auctionEmit(room);
+  }
+
+  socket.on('auction:createRoom', ({ balance = 1000 } = {}) => {
+    if (!socket.data.authenticated) return socket.emit('auction:error', { message: 'Потрібна авторизація ведучого.' });
+    const code = auctionCode();
+    auctionRooms[code] = { code, hostId: socket.id, state: 'lobby', startBalance: [500,1000,2000,5000].includes(Number(balance)) ? Number(balance) : 1000,
+      players: {}, lots: auctionDefaultLots().map(l => ({ ...l, winnerId: null, winnerName: null, finalPrice: null })),
+      currentLot: null, highestBid: 0, leaderId: null, leaderName: null, history: [], timeLeft: 15, timer: null };
+    socket.join(code); socket.data.auctionRole = 'host'; socket.data.auctionCode = code;
+    socket.emit('auction:roomCreated', { code });
+  });
+  socket.on('auction:join', ({ code, name }) => {
+    const roomCode = String(code || '').trim(), room = auctionRooms[roomCode], playerName = String(name || '').trim().slice(0,16);
+    if (!room) return socket.emit('auction:error', { message: 'Кімнату не знайдено.' });
+    if (!playerName) return socket.emit('auction:error', { message: 'Введи ім’я.' });
+    room.players[socket.id] = { id: socket.id, name: playerName, balance: room.startBalance, wins: [] };
+    socket.join(roomCode); socket.data.auctionRole = 'player'; socket.data.auctionCode = roomCode;
+    socket.emit('auction:joined', { code: roomCode, player: room.players[socket.id] });
+    auctionEmit(room);
+  });
+  socket.on('auction:addLot', ({ title, secret, startPrice }) => {
+    if (socket.data.auctionRole !== 'host') return;
+    const room = auctionRooms[socket.data.auctionCode]; if (!room) return;
+    const clean = String(title || '').trim(); if (!clean) return socket.emit('auction:error', { message: 'Введи назву лота.' });
+    room.lots.push({ id: `lot-${Date.now()}`, title: clean.slice(0,60), secret: String(secret || '').trim().slice(0,160), startPrice: Math.max(0, Number(startPrice) || 0), winnerId:null, winnerName:null, finalPrice:null });
+    auctionEmit(room);
+  });
+  socket.on('auction:removeLot', ({ id }) => { const room = auctionRooms[socket.data.auctionCode]; if (socket.data.auctionRole === 'host' && room) { room.lots = room.lots.filter(l => l.id !== id); auctionEmit(room); } });
+  socket.on('auction:startLot', ({ id }) => {
+    const room = auctionRooms[socket.data.auctionCode]; if (socket.data.auctionRole !== 'host' || !room) return;
+    const lot = room.lots.find(l => l.id === id); if (!lot) return;
+    auctionStop(room); room.state = 'bidding'; room.currentLot = { ...lot }; room.highestBid = Number(lot.startPrice) || 0;
+    room.leaderId = null; room.leaderName = null; room.history = []; room.timeLeft = 15;
+    auctionEmit(room);
+    room.timer = setInterval(() => {
+      if (!auctionRooms[room.code] || room.state !== 'bidding') return;
+      room.timeLeft -= 1;
+      if (room.timeLeft <= 0) { room.timeLeft = 0; auctionSell(room); return; }
+      auctionEmit(room);
+    }, 1000);
+  });
+  socket.on('auction:bid', ({ amount }) => {
+    const room = auctionRooms[socket.data.auctionCode]; const player = room && room.players[socket.id];
+    if (!room || socket.data.auctionRole !== 'player' || !player) return;
+    const bid = Number(amount);
+    if (room.state !== 'bidding') return socket.emit('auction:error', { message: 'Торги зараз не активні.' });
+    if (!Number.isFinite(bid) || bid <= room.highestBid) return socket.emit('auction:error', { message: 'Ставка має перевищувати поточну.' });
+    if (bid > player.balance) return socket.emit('auction:error', { message: 'Недостатньо кредитів.' });
+    room.history.push({ bid, playerId: socket.id, playerName: player.name, previousBid: room.highestBid, previousLeaderId: room.leaderId, previousLeaderName: room.leaderName });
+    room.highestBid = bid; room.leaderId = socket.id; room.leaderName = player.name;
+    if (room.timeLeft < 10) room.timeLeft = 10;
+    auctionEmit(room);
+  });
+  socket.on('auction:undoBid', () => {
+    const room = auctionRooms[socket.data.auctionCode]; if (socket.data.auctionRole !== 'host' || !room || room.state !== 'bidding') return;
+    const last = room.history.pop(); if (!last) return socket.emit('auction:error', { message: 'Немає ставки для скасування.' });
+    room.highestBid = last.previousBid; room.leaderId = last.previousLeaderId; room.leaderName = last.previousLeaderName; auctionEmit(room);
+  });
+  socket.on('auction:togglePause', () => { const room = auctionRooms[socket.data.auctionCode]; if (socket.data.auctionRole !== 'host' || !room) return;
+    if (room.state === 'bidding') { auctionStop(room); room.pausedState = 'bidding'; room.state = 'paused'; }
+    else if (room.state === 'paused') { room.state = 'bidding'; room.timer = setInterval(() => { if (room.timeLeft <= 0) auctionSell(room); else { room.timeLeft--; auctionEmit(room); } }, 1000); }
+    auctionEmit(room);
+  });
+  socket.on('auction:sellNow', () => { const room = auctionRooms[socket.data.auctionCode]; if (socket.data.auctionRole === 'host') auctionSell(room); });
+  socket.on('auction:revealSecret', () => { const room = auctionRooms[socket.data.auctionCode]; if (socket.data.auctionRole === 'host' && room) io.to(room.code).emit('auction:secret', { secret: room.currentLot?.secret || 'Секрет відсутній.' }); });
+  socket.on('auction:nextLot', () => { const room = auctionRooms[socket.data.auctionCode]; if (socket.data.auctionRole === 'host' && room) { auctionStop(room); room.state = 'lobby'; room.currentLot = null; auctionEmit(room); } });
+  socket.on('auction:finish', () => { const room = auctionRooms[socket.data.auctionCode]; if (socket.data.auctionRole === 'host' && room) { auctionStop(room); room.state = 'finished'; auctionEmit(room); } });
+  socket.on('auction:reset', () => { const room = auctionRooms[socket.data.auctionCode]; if (socket.data.auctionRole === 'host' && room) { auctionStop(room); delete auctionRooms[room.code]; io.to(room.code).emit('auction:reset'); } });
+
+  // --- Піксельна стіна ---
+  function pixelCode() { let code; do code = String(1000 + Math.floor(Math.random()*9000)); while(pixelRooms[code]); return code; }
+  function pixelNormalize(room) {
+    const players = Object.values(room.players);
+    const gps = players.filter(p => p.gpsOk);
+    if (gps.length && gps.length === players.length) {
+      const lats=gps.map(p=>p.lat), lngs=gps.map(p=>p.lng);
+      const minLat=Math.min(...lats), maxLat=Math.max(...lats), minLng=Math.min(...lngs), maxLng=Math.max(...lngs);
+      if (maxLat-minLat < 0.000001 && maxLng-minLng < 0.000001) gps.forEach(p=>{p.gpsOk=false;});
+    }
+    const ok = players.filter(p=>p.gpsOk);
+    if (ok.length) {
+      const minLat=Math.min(...ok.map(p=>p.lat)), maxLat=Math.max(...ok.map(p=>p.lat)), minLng=Math.min(...ok.map(p=>p.lng)), maxLng=Math.max(...ok.map(p=>p.lng));
+      ok.forEach(p=>{p.nx=(maxLng-minLng)?(p.lng-minLng)/(maxLng-minLng):.5;p.ny=(maxLat-minLat)?(p.lat-minLat)/(maxLat-minLat):.5;});
+    }
+    const fallback=players.filter(p=>!p.gpsOk);
+    fallback.forEach((p,i)=>{p.nx=fallback.length===1?.5:(i/(fallback.length-1));p.ny=fallback.length===1?.5:((i*0.618)%1);});
+  }
+  function pixelState(room) { pixelNormalize(room); return { players:Object.values(room.players).map(p=>({id:p.id,name:p.name,nx:p.nx,ny:p.ny,gpsOk:p.gpsOk})) }; }
+  function pixelEmit(room) { const state=pixelState(room); io.to(room.code).emit('pixel:players',state); io.to(room.hostId).emit('pixel:players',state); }
+  socket.on('pixel:createRoom', () => {
+    if (!socket.data.authenticated) return socket.emit('pixel:error',{message:'Потрібна авторизація ведучого.'});
+    const code=pixelCode(); pixelRooms[code]={code,hostId:socket.id,players:{},effect:{type:'solid',color:'#ffffff',strobeColor:'#ffffff',speed:8,teamCount:2,secretPlayerId:null,startedAt:Date.now()}};
+    socket.join(code); socket.data.pixelRole='host'; socket.data.pixelCode=code; socket.emit('pixel:roomCreated',{code});
+  });
+  socket.on('pixel:join', ({code,name}) => {
+    const roomCode=String(code||'').trim(), room=pixelRooms[roomCode]; if(!room)return socket.emit('pixel:error',{message:'Кімнату не знайдено.'});
+    room.players[socket.id]={id:socket.id,name:String(name||'Гість').trim().slice(0,16)||'Гість',lat:0,lng:0,gpsOk:false,nx:Math.random(),ny:Math.random()};
+    socket.join(roomCode); socket.data.pixelRole='player'; socket.data.pixelCode=roomCode;
+    socket.emit('pixel:joined',{code:roomCode,effect:room.effect}); pixelEmit(room);
+  });
+  socket.on('pixel:updateLocation', ({lat,lng,accuracy,gpsOk=true}) => {
+    const room=pixelRooms[socket.data.pixelCode], p=room&&room.players[socket.id]; if(!room||!p)return;
+    p.lat=Number(lat)||0;p.lng=Number(lng)||0;p.accuracy=Number(accuracy)||0;p.gpsOk=!!gpsOk && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng));
+    pixelEmit(room);
+  });
+  socket.on('pixel:effect', effect => { const room=pixelRooms[socket.data.pixelCode]; if(socket.data.pixelRole==='host'&&room){ room.effect={...room.effect,...effect,startedAt:Date.now()}; io.to(room.code).emit('pixel:effect',room.effect); } });
+  socket.on('pixel:randomPick', () => { const room=pixelRooms[socket.data.pixelCode]; if(socket.data.pixelRole!=='host'||!room)return;
+    const ids=Object.keys(room.players); if(!ids.length)return;
+    room.effect={...room.effect,type:'secret_pixel',secretPlayerId:ids[Math.floor(Math.random()*ids.length)],startedAt:Date.now()};
+    io.to(room.code).emit('pixel:effect',room.effect);
+  });
+  socket.on('pixel:syncTime', () => socket.emit('pixel:syncTimeResponse',{serverTime:Date.now()}));
+  socket.on('pixel:reset', () => { const room=pixelRooms[socket.data.pixelCode]; if(socket.data.pixelRole==='host'&&room){room.effect={type:'solid',color:'#ffffff',strobeColor:'#ffffff',speed:8,teamCount:2,secretPlayerId:null,startedAt:Date.now()};io.to(room.code).emit('pixel:effect',room.effect);pixelEmit(room);} });
+
   socket.on('disconnect', () => {
+    if (socket.data.auctionCode && auctionRooms[socket.data.auctionCode]) {
+      const ar=auctionRooms[socket.data.auctionCode];
+      if (socket.data.auctionRole==='host') { auctionStop(ar); delete auctionRooms[ar.code]; io.to(ar.code).emit('auction:error',{message:'Ведучий завершив кімнату.'}); }
+      else { delete ar.players[socket.id]; auctionEmit(ar); }
+    }
+    if (socket.data.pixelCode && pixelRooms[socket.data.pixelCode]) {
+      const pr=pixelRooms[socket.data.pixelCode];
+      if (socket.data.pixelRole==='host') { delete pixelRooms[pr.code]; io.to(pr.code).emit('pixel:error',{message:'Ведучий завершив кімнату.'}); }
+      else { delete pr.players[socket.id]; pixelEmit(pr); }
+    }
     const shakeCode = socket.data.shakeRoomCode;
     const shakeRoom = shakeCode ? shakeRooms[shakeCode] : null;
     if (shakeRoom) {
