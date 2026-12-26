@@ -8,11 +8,25 @@
     window.addEventListener('message',e=>{if(e.data&&e.data.type==='shake:auth'){shakePassword=e.data.password||'';auth()}});
     function hostMessage(type){if(window.parent!==window)window.parent.postMessage(type,'*');else if(type==='tunnel:back')window.location.href='/';else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{})}
     $('back').onclick=()=>hostMessage('tunnel:back');$('fullscreen').onclick=()=>hostMessage('tunnel:fullscreen');
-    $('create').onclick=()=>{const duration=Number($('duration').value);if(hostAuthenticated)socket.emit('shake:createRoom',{duration});else{pendingCreate=duration;auth()}};
+    let selectedDuration=30;
+    document.querySelectorAll('.duration-pill').forEach(pill=>{
+      pill.onclick=()=>{
+        document.querySelectorAll('.duration-pill').forEach(p=>p.classList.remove('active'));
+        pill.classList.add('active');
+        selectedDuration=Number(pill.dataset.duration);
+      };
+    });
+    $('create').onclick=()=>{if(hostAuthenticated)socket.emit('shake:createRoom',{duration:selectedDuration});else{pendingCreate=selectedDuration;auth()}};
     socket.on('shake:roomCreated',({code})=>{$('code').textContent=code;$('qr').innerHTML='';const url=location.origin+'/shake-player.html?code='+code;if(window.QRCode)new QRCode($('qr'),{text:url,width:380,height:380});else $('qr').textContent=url;screen('lobby')});
     socket.on('shake:playersUpdated',list=>{players=list||[];$('playerCount').textContent=`(${players.length})`;$('players').innerHTML=players.length?players.map(p=>`<div class="player-card"><span class="player-dot"></span><span class="player-name">${escapeHtml(p.name)}</span></div>`).join(''):'<div class="players-empty">РћС‡С–РєСѓС”РјРѕ СѓС‡Р°СЃРЅРёРєС–РІвЂ¦</div>'; $('start').disabled=!players.length});
     $('start').onclick=()=>socket.emit('shake:start');
-    socket.on('shake:countdown',({count})=>{screen('countdown');$('countdown').textContent=count});
+    socket.on('shake:countdown',({count})=>{
+      screen('countdown');
+      $('countdown').textContent=count;
+      $('countdown').style.animation='none';
+      void $('countdown').offsetWidth;
+      $('countdown').style.animation='countPop .78s ease-out';
+    });
     socket.on('shake:started',({duration})=>{
       screen('playing');
       $('timer').textContent='0:'+String(duration).padStart(2,'0');
