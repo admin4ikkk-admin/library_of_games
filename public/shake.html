@@ -162,8 +162,8 @@ function init(){
   const width=Math.max(300,host.clientWidth||620);
   const height=Math.max(300,host.clientHeight||690);
   camera=new THREE.PerspectiveCamera(32,width/height,.1,100);
-  camera.position.set(0,.42,10.55);
-  camera.lookAt(0,-.25,0);
+  camera.position.set(0,.42,11.8);
+  camera.lookAt(0,-.35,0);
   renderer=new THREE.WebGLRenderer({alpha:true,antialias:true});
   renderer.setPixelRatio(Math.min(devicePixelRatio,2));
   renderer.setSize(width,height,false);
@@ -178,14 +178,18 @@ function init(){
 
   new GLTFLoader().load('./models/piggy_bank.glb',gltf=>{
     piggy=gltf.scene;
+    piggy.position.set(0,0,0);
+    piggy.scale.setScalar(1);
+    piggy.updateMatrixWorld(true);
     const box=new THREE.Box3().setFromObject(piggy);
     const size=new THREE.Vector3();box.getSize(size);
-    const center=new THREE.Vector3();box.getCenter(center);
-    piggy.position.sub(center);
-    const scale=5.35/Math.max(size.x,size.y,size.z);
+    const scale=5.1/Math.max(size.x,size.y,size.z);
     piggy.scale.setScalar(scale);
-    piggy.position.multiplyScalar(scale);
-    piggy.position.y=-0.55;
+    piggy.updateMatrixWorld(true);
+    const scaledBox=new THREE.Box3().setFromObject(piggy);
+    const scaledCenter=new THREE.Vector3();scaledBox.getCenter(scaledCenter);
+    piggy.position.sub(scaledCenter);
+    piggy.position.y-=0.45;
     piggy.rotation.y=-0.18;
     scene.add(piggy);
     document.getElementById('modelFallback')?.remove();
