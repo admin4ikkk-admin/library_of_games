@@ -162,8 +162,8 @@ function init(){
   const width=Math.max(300,host.clientWidth||620);
   const height=Math.max(300,host.clientHeight||690);
   camera=new THREE.PerspectiveCamera(32,width/height,.1,100);
-  camera.position.set(0,.72,10.55);
-  camera.lookAt(0,.72,0);
+  camera.position.set(0,.42,10.55);
+  camera.lookAt(0,-.25,0);
   renderer=new THREE.WebGLRenderer({alpha:true,antialias:true});
   renderer.setPixelRatio(Math.min(devicePixelRatio,2));
   renderer.setSize(width,height,false);
@@ -182,8 +182,9 @@ function init(){
     const size=new THREE.Vector3();box.getSize(size);
     const center=new THREE.Vector3();box.getCenter(center);
     piggy.position.sub(center);
-    const scale=4.78/Math.max(size.x,size.y,size.z);
+    const scale=5.35/Math.max(size.x,size.y,size.z);
     piggy.scale.setScalar(scale);
+    piggy.position.y=-0.55;
     piggy.rotation.y=-0.18;
     scene.add(piggy);
     document.getElementById('modelFallback')?.remove();
@@ -213,25 +214,25 @@ function makeBill(){
   const faceTexture=makeSignTexture('$','#62cf54','#ffffff');
   const faceMat=new THREE.MeshStandardMaterial({map:faceTexture,emissive:0x2fbd43,emissiveIntensity:.18,roughness:.45});
   const edgeMat=new THREE.MeshStandardMaterial({color:0x3f9d45,roughness:.58});
-  const body=new THREE.Mesh(new THREE.BoxGeometry(1.18,.075,.48),edgeMat);group.add(body);
-  const front=new THREE.Mesh(new THREE.PlaneGeometry(1.12,.42),faceMat);front.position.z=.041;group.add(front);
+  const body=new THREE.Mesh(new THREE.BoxGeometry(1.42,.09,.58),edgeMat);group.add(body);
+  const front=new THREE.Mesh(new THREE.PlaneGeometry(1.36,.52),faceMat);front.position.z=.049;group.add(front);
   const back=front.clone();back.rotation.y=Math.PI;back.position.z=-.041;group.add(back);
   group.rotation.set(Math.random()*1.2,Math.random()*Math.PI,Math.random()*1.2);
-  group.position.set((Math.random()-.5)*1.05,4.8+Math.random()*1.1,(Math.random()-.5)*.42);
-  scene.add(group);falling.push({object:group,vy:-.028-Math.random()*.018,spin:(Math.random()-.5)*.065});
+  group.position.set((Math.random()-.5)*1.15,3.55+Math.random()*1.05,(Math.random()-.5)*.42);
+  scene.add(group);falling.push({object:group,vy:-.035-Math.random()*.022,spin:(Math.random()-.5)*.065});
   if(falling.length>55){const old=falling.shift();scene.remove(old.object)}
 }
 
 function makeCoin(){
   const group=new THREE.Group();
-  const edge=new THREE.Mesh(new THREE.CylinderGeometry(.23,.23,.055,32),new THREE.MeshStandardMaterial({color:0xf5a623,metalness:.72,roughness:.25}));
+  const edge=new THREE.Mesh(new THREE.CylinderGeometry(.29,.29,.065,32),new THREE.MeshStandardMaterial({color:0xf5a623,metalness:.72,roughness:.25}));
   edge.rotation.x=Math.PI/2;group.add(edge);
   const faceMat=new THREE.MeshStandardMaterial({map:makeSignTexture('₿','#f5a623','#fff4ce'),metalness:.4,roughness:.28,emissive:0xb86a00,emissiveIntensity:.12});
-  const face=new THREE.Mesh(new THREE.CircleGeometry(.21,32),faceMat);face.position.z=.031;group.add(face);
-  const back=face.clone();back.position.z=-.031;back.rotation.y=Math.PI;group.add(back);
-  group.position.set((Math.random()-.5)*1.2,5.1,(Math.random()-.5)*.45);
+  const face=new THREE.Mesh(new THREE.CircleGeometry(.27,32),faceMat);face.position.z=.037;group.add(face);
+  const back=face.clone();back.position.z=-.037;back.rotation.y=Math.PI;group.add(back);
+  group.position.set((Math.random()-.5)*1.25,3.75+Math.random()*.9,(Math.random()-.5)*.45);
   group.rotation.set(Math.random()*Math.PI,Math.random()*Math.PI,Math.random()*Math.PI);
-  scene.add(group);falling.push({object:group,vy:-.032-Math.random()* .018,spin:.12});
+  scene.add(group);falling.push({object:group,vy:-.038-Math.random()* .022,spin:.12});
   if(falling.length>55){const old=falling.shift();scene.remove(old.object)}
 }
 
@@ -240,7 +241,9 @@ function animate(){
   if(piggy)piggy.rotation.y=(piggy.rotation.y+0.0038)%(Math.PI*2);
   for(let i=falling.length-1;i>=0;i--){
     const item=falling[i];item.object.position.y+=item.vy;item.object.rotation.z+=item.spin*.025;
-    if(item.object.position.y<-2.2 || Math.abs(item.object.position.x)>2.9){scene.remove(item.object);falling.splice(i,1)}
+    // The piggy's top/slot area is the collection point. Remove money once it
+    // reaches that zone so it cannot pass through the model or reappear below it.
+    if(item.object.position.y<=1.55 || item.object.position.y<-2.2 || Math.abs(item.object.position.x)>2.9){scene.remove(item.object);falling.splice(i,1)}
   }
   renderer.render(scene,camera);
 }
