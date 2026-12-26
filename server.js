@@ -17,12 +17,19 @@ const SONGS_FILE = path.join(DATA_DIR, 'songs.json');
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 if (!fs.existsSync(SONGS_DIR)) fs.mkdirSync(SONGS_DIR, { recursive: true });
 
-app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.json({ limit: '25mb' }));
 
-app.get('/', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'host.html'));
-});
+function sendLibraryHost(res) {
+  const hostFile = path.join(__dirname, 'public', 'host.html');
+  let html = fs.readFileSync(hostFile, 'utf8');
+  if (!html.includes('/library-games.js')) {
+    html = html.replace(/<\/body\s*>/i, '  <script src="/library-games.js"></script>\n</body>');
+  }
+  res.type('html').send(html);
+}
+
+app.get(['/', '/host.html'], (req, res) => sendLibraryHost(res));
+app.use(express.static(path.join(__dirname, 'public')));
 
 function readSongs() {
   if (!fs.existsSync(SONGS_FILE)) return [];
