@@ -164,7 +164,7 @@
     <div id="carChoices" class="choice-grid"></div>
     <div class="choice-title">Колір плоски</div>
     <div id="colorChoices" class="choice-grid"></div>
-    <button id="joinBtn">Увійти</button>
+    <button id="joinBtn" type="button" style="opacity:1;pointer-events:auto">Увійти</button>
     <div id="error" class="error"></div>
   </div>
 
@@ -227,11 +227,31 @@
     }
     renderChoices();
 
-    document.getElementById('joinBtn').onclick = () => {
+    const joinBtn = document.getElementById('joinBtn');
+    joinBtn.onclick = () => {
       document.getElementById('error').textContent = '';
-      const roomCode = document.getElementById('roomCode').value;
-      const name = document.getElementById('playerName').value;
+      const roomCode = document.getElementById('roomCode').value.trim();
+      const name = document.getElementById('playerName').value.trim();
+      if (!/^\d{4}$/.test(roomCode)) {
+        document.getElementById('error').textContent = 'Введи 4-значний код кімнати.';
+        document.getElementById('roomCode').focus();
+        return;
+      }
+      if (!name) {
+        document.getElementById('error').textContent = 'Введи імʼя.';
+        document.getElementById('playerName').focus();
+        return;
+      }
+      joinBtn.disabled = true;
+      joinBtn.textContent = 'Підключення…';
+      joinBtn.style.pointerEvents = 'auto';
       socket.emit('player:joinRoom', { roomCode, name, car: selectedCar, flagColor: selectedFlagColor });
+      setTimeout(() => {
+        if (joinBtn.disabled) {
+          joinBtn.disabled = false;
+          joinBtn.textContent = 'Увійти';
+        }
+      }, 2500);
     };
 
     socket.on('player:selectTeam', ({ roomCode, name, teams }) => {
@@ -290,6 +310,14 @@
 
     socket.on('player:error', ({ message }) => {
       document.getElementById('error').textContent = message;
+      joinBtn.disabled = false;
+      joinBtn.textContent = 'Увійти';
+    });
+
+    socket.on('connect_error', () => {
+      document.getElementById('error').textContent = 'Не вдалося підключитися до сервера. Онови сторінку або перевір інтернет.';
+      joinBtn.disabled = false;
+      joinBtn.textContent = 'Увійти';
     });
 
     // Запуск мікрофона через Web Audio API
