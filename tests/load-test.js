@@ -81,15 +81,16 @@ async function joinRaceBots(roomCode, mode) {
     });
     bot.on('player:joined', () => { joined++; });
 
+    const playerToken = `load-${i + 1}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
     bot.once('connect', () => {
       if (mode === 'team') {
         bot.once('player:selectTeam', ({ roomCode: code, name: requestedName, teams }) => {
           const team = teams[i % teams.length];
-          bot.emit('player:joinRoom', { roomCode: code, name: requestedName, teamId: team.id });
+          bot.emit('player:joinRoom', { roomCode: code, name: requestedName, teamId: team.id, playerToken });
         });
-        bot.emit('player:joinRoom', { roomCode, name });
+        bot.emit('player:joinRoom', { roomCode, name, playerToken });
       } else {
-        bot.emit('player:joinRoom', { roomCode, name });
+        bot.emit('player:joinRoom', { roomCode, name, playerToken });
       }
     });
   }

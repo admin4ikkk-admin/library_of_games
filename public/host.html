@@ -318,11 +318,24 @@
     }
     .lane { display: flex; align-items: center; gap: 12px; margin: 10px 0; position: relative; z-index: 2; }
     .lane-name { width: 185px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .lane-road { flex: 1; height: 34px; background: rgba(255,255,255,0.07); border-radius: 999px; overflow: hidden; margin-right: 40px; }
+    .lane-road { flex: 1; height: 34px; background: rgba(255,255,255,0.07); border-radius: 999px; overflow: visible; margin-right: 40px; }
     .lane-fill {
       height: 100%; width: 0%; border-radius: 999px; transition: width 0.16s ease-out;
       display: flex; align-items: center; justify-content: flex-end; padding-right: 10px; font-size: 1.3rem;
-      position: relative; overflow: hidden;
+      position: relative; overflow: visible;
+    }
+    .lane-fill .car-marker {
+      position: absolute;
+      right: -18px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 36px;
+      height: 36px;
+      display: grid;
+      place-items: center;
+      font-size: 1.55rem;
+      filter: drop-shadow(0 2px 4px rgba(0,0,0,.65));
+      z-index: 3;
     }
     .lane-fill::after {
       content: ""; position: absolute; inset: 0;
@@ -652,6 +665,7 @@
 
     const socket = io();
     const AUTH_STORAGE_KEY = 'host_session_pass';
+    const HOST_TOKEN_KEY = 'host_session_token';
     const SCREEN_STORAGE_KEY = 'host_last_screen';
     const ACTIVE_GAME_KEY = 'host_active_game';
     const SAFE_RESTORE_SCREENS = new Set([
@@ -669,6 +683,11 @@
     let currentPlayers = [];
     let selectedDuration = 60;
     let selectedTeamCount = 4;
+    let hostToken = sessionStorage.getItem(HOST_TOKEN_KEY);
+    if (!hostToken) {
+      hostToken = `${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+      sessionStorage.setItem(HOST_TOKEN_KEY, hostToken);
+    }
 
     function openTunnel() {
       sessionStorage.setItem(ACTIVE_GAME_KEY, 'tunnel');
@@ -724,6 +743,12 @@
       return `${Math.floor(s / 60)}:${s % 60 < 10 ? '0' : ''}${s % 60}`;
     }
 
+    function escapeHtml(value) {
+      return String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[char]));
+    }
+
     document.getElementById('fullscreenBtn').onclick = () => {
       if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
       else document.exitFullscreen().catch(() => {});
@@ -732,7 +757,7 @@
     function submitPassword() {
       isAutoAuth = false;
       const pass = document.getElementById('authPassword').value;
-      socket.emit('host:auth', pass);
+      socket.emit('host:auth', pass, hostToken);
     }
     document.getElementById('authBtn').onclick = submitPassword;
     document.getElementById('authPassword').onkeydown = (e) => { if (e.key === 'Enter') submitPassword(); };
@@ -742,7 +767,7 @@
       const savedPass = sessionStorage.getItem(AUTH_STORAGE_KEY);
       if (savedPass) {
         isAutoAuth = true;
-        socket.emit('host:auth', savedPass);
+        socket.emit('host:auth', savedPass, hostToken);
       }
     });
 
@@ -770,6 +795,20 @@
       showScreen('authScreen');
     });
 
+    socket.on('host:roomRestored', ({ roomCode, mode, teams, state, players }) => {
+      currentMode = mode || 'solo';
+      currentTeams = teams || [];
+      currentPlayers = players || [];
+      document.getElementById('roomCode').textContent = roomCode;
+      document.getElementById('lobbyTitle').textContent =
+        currentMode === 'team' ? 'КОМАНДНИЙ ТУРНІР' : 'ГУЧНІ ПЕРЕГОНИ';
+      renderLobbyPlayers();
+      if (state === 'racing') {
+        renderLanes(currentMode === 'team' ? currentTeams : currentPlayers);
+      }
+      showScreen(state === 'racing' ? 'raceScreen' : state === 'countdown' ? 'countdownScreen' : state === 'finished' ? 'finishScreen' : 'lobbyScreen');
+    });
+
     // Навігація бібліотекою
     document.getElementById('enterLibraryBtn').onclick = () => {
       document.getElementById('libraryNotice').textContent = '';
@@ -791,7 +830,7 @@
 
     // Соло режим
     document.getElementById('createLobbyBtn').onclick = () => {
-      socket.emit('host:createRoom', { mode: 'solo' });
+      socket.emit('host:createRoom', { mode: 'solo', hostToken });
     };
 
     // Налаштування командного режиму
@@ -825,7 +864,7 @@
     document.getElementById('createTeamLobbyBtn').onclick = () => {
       const inputs = Array.from(document.querySelectorAll('.team-name-input'));
       const teamNames = inputs.map((inp, idx) => inp.value.trim() || `Команда ${idx + 1}`);
-      socket.emit('host:createRoom', { mode: 'team', teamNames });
+      socket.emit('host:createRoom', { mode: 'team', teamNames, hostToken });
     };
 
     document.getElementById('backHomeBtn').onclick = () => {
@@ -858,7 +897,7 @@
       document.getElementById('roomCode').textContent = roomCode;
       const qrEl = document.getElementById('qrcode');
       qrEl.innerHTML = '';
-      new QRCode(qrEl, { text: `${window.location.origin}/player.html`, width: 180, height: 180 });
+      new QRCode(qrEl, { text: `${window.location.origin}/player.html?code=${encodeURIComponent(roomCode)}`, width: 180, height: 180 });
       renderLobbyPlayers();
       showScreen('lobbyScreen');
     });
@@ -883,7 +922,7 @@
           return `
             <div class="team-lobby-box" style="border-color:${team.color}; box-shadow:0 0 14px ${team.color}28;">
               <div class="team-lobby-header" style="color:${team.color};">
-                <span>${team.icon} ${team.name}</span>
+                <span>${team.icon} ${escapeHtml(team.name)}</span>
                 <span>(${members.length})</span>
               </div>
               <div class="team-member-list">
@@ -892,7 +931,7 @@
                   : members.map(p => `
                     <div class="player-chip" style="border-color:${team.color}88; padding:7px 10px;">
                       <div style="display:flex; justify-content:space-between; font-size:0.9rem;">
-                        <span>${p.name}</span>
+                        <span>${escapeHtml(p.name)}</span>
                         <span id="lv-${p.id}">0%</span>
                       </div>
                       <div class="mini-bar-wrap" style="height:6px; margin-top:5px;">
@@ -910,7 +949,7 @@
         grid.innerHTML = orderedPlayers.map(p => `
           <div class="player-chip" style="border-color:${p.color}; box-shadow:0 0 12px ${p.color}33">
             <div style="display:flex; justify-content:space-between;">
-              <span>${p.icon} ${p.name}</span>
+              <span>${p.icon} ${escapeHtml(p.name)}</span>
               <span id="lv-${p.id}">0%</span>
             </div>
             <div class="mini-bar-wrap">
@@ -924,10 +963,10 @@
     function renderLanes(items) {
       document.getElementById('lanesContainer').innerHTML = items.map(p => `
         <div class="lane">
-          <div class="lane-name">${p.icon} ${p.name}</div>
+          <div class="lane-name">${p.icon} ${escapeHtml(p.name)}</div>
           <div class="lane-road">
             <div class="lane-fill" id="rf-${p.id}" style="background:linear-gradient(90deg, ${p.color}99, ${p.color}); box-shadow:0 0 14px ${p.color}">
-              ${p.icon}
+              <span class="car-marker">${p.icon}</span>
             </div>
           </div>
           <div class="lane-pct" id="rp-${p.id}">0%</div>
@@ -1054,21 +1093,21 @@
       if (second) {
         html += `<div class="podium-step podium-2">
           <div class="p-medal">🥈</div>
-          <div class="p-name">${second.icon} ${second.name}</div>
+          <div class="p-name">${second.icon} ${escapeHtml(second.name)}</div>
           <div class="p-pct">${Math.round(second.progress)}%</div>
         </div>`;
       }
       if (first) {
         html += `<div class="podium-step podium-1">
           <div class="p-medal">🥇</div>
-          <div class="p-name">${first.icon} ${first.name}</div>
+          <div class="p-name">${first.icon} ${escapeHtml(first.name)}</div>
           <div class="p-pct">${Math.round(first.progress)}%</div>
         </div>`;
       }
       if (third) {
         html += `<div class="podium-step podium-3">
           <div class="p-medal">🥉</div>
-          <div class="p-name">${third.icon} ${third.name}</div>
+          <div class="p-name">${third.icon} ${escapeHtml(third.name)}</div>
           <div class="p-pct">${Math.round(third.progress)}%</div>
         </div>`;
       }
@@ -1094,7 +1133,7 @@
         return `
           <div class="lb-row ${topClass}">
             <div class="lb-place">${medal}</div>
-            <div class="lb-name">${p.icon} ${p.name}</div>
+            <div class="lb-name">${p.icon} ${escapeHtml(p.name)}</div>
             <div class="lb-pct">${Math.round(p.progress)}%</div>
           </div>
         `;

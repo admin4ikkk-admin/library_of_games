@@ -9,6 +9,9 @@ const server = http.createServer(app);
 const io = new Server(server);
 
 const HOST_PASSWORD = process.env.HOST_PASSWORD || 'Nakonechnyi2026!';
+if (process.env.NODE_ENV === 'production' && !process.env.HOST_PASSWORD) {
+  throw new Error('HOST_PASSWORD обов’язково має бути заданий у production.');
+}
 const DATA_DIR = path.join(__dirname, 'data');
 const SONGS_DIR = path.join(__dirname, 'public', 'songs');
 const SONGS_FILE = path.join(DATA_DIR, 'songs.json');
@@ -18,6 +21,12 @@ if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 if (!fs.existsSync(SONGS_DIR)) fs.mkdirSync(SONGS_DIR, { recursive: true });
 
 app.use(express.json({ limit: '25mb' }));
+
+app.get('/health', (req, res) => res.status(200).json({
+  status: 'ok',
+  uptime: Math.floor(process.uptime()),
+  rooms: Object.keys(rooms || {}).length
+}));
 
 function sendLibraryHost(res) {
   const hostFile = path.join(__dirname, 'public', 'host.html');
@@ -349,6 +358,10 @@ function launchCountdown(roomCode, duration) {
           let someoneFinished = false;
           const teamsArr = Object.values(room.activeTeams);
 
+          Object.values(room.players).forEach(p => {
+            p.currentVolume = Math.max(0, (Number(p.currentVolume) || 0) - 8);
+          });
+
           teamsArr.forEach(team => {
             const members = Object.values(room.players).filter(p => p.teamId === team.id);
             const avgVol = members.length > 0
@@ -398,16 +411,35 @@ function launchCountdown(roomCode, duration) {
 }
 
 io.on('connection', (socket) => {
-  socket.on('host:auth', (password) => {
+  socket.on('host:auth', (password, hostToken) => {
     if (password === HOST_PASSWORD) {
       socket.data.authenticated = true;
       socket.emit('host:authSuccess');
+      if (hostToken) {
+        const room = Object.values(rooms).find(r => r.hostToken === hostToken && r.hostDisconnectedAt);
+        if (room) {
+          if (room.hostDisconnectTimer) clearTimeout(room.hostDisconnectTimer);
+          room.hostDisconnectTimer = null;
+          room.hostDisconnectedAt = null;
+          room.hostId = socket.id;
+          socket.join(room.code);
+          socket.data.role = 'host';
+          socket.data.roomCode = room.code;
+          socket.emit('host:roomRestored', {
+            roomCode: room.code,
+            mode: room.mode,
+            teams: Object.values(room.teams),
+            state: room.state,
+            players: Object.values(room.players)
+          });
+        }
+      }
     } else {
       socket.emit('host:authError', { message: 'Невірний пароль доступу!' });
     }
   });
 
-  socket.on('host:createRoom', ({ mode = 'solo', teamNames = [] } = {}) => {
+  socket.on('host:createRoom', ({ mode = 'solo', teamNames = [], hostToken } = {}) => {
     if (!socket.data.authenticated) {
       return socket.emit('host:authError', { message: 'Спочатку введи пароль!' });
     }
@@ -437,7 +469,11 @@ io.on('connection', (socket) => {
     }
 
     rooms[code] = {
+      code,
       hostId: socket.id,
+      hostToken: String(hostToken || '').slice(0, 80),
+      hostDisconnectedAt: null,
+      hostDisconnectTimer: null,
       mode: isTeam ? 'team' : 'solo',
       teams: teamsMap,
       activeTeams: { ...teamsMap },
@@ -464,25 +500,34 @@ io.on('connection', (socket) => {
     console.log(`[${code}] Створено кімнату (${rooms[code].mode})`);
   });
 
-  socket.on('player:joinRoom', ({ roomCode, name, teamId, car = '🏎️', flagColor = '#00f3ff' }) => {
+  socket.on('player:joinRoom', ({ roomCode, name, teamId, car = '🏎️', flagColor = '#00f3ff', playerToken } = {}) => {
     const code = (roomCode || '').trim();
     const playerName = (name || '').trim().slice(0, 16);
     const allowedCars = ['🏎️', '🚗', '🚙', '🛻', '🏍️', '🚕', '🚓', '🚜', '🚚', '🚌'];
-    const allowedColors = ['#00f3ff', '#ff007f', '#39ff14', '#ffe600', '#bf00ff', '#ff6600', '#00ffcc', '#ff3366', '#ffffff', '#ff8a65', '#64b5f6', '#ffca28'];
+    const allowedColors = ['#00e5ff', '#ff1493', '#39ff14', '#ffd600', '#7c3cff', '#ff5e00', '#245eff', '#ff1744', '#ffffff', '#00a86b', '#f500ff', '#00bfa5'];
     const selectedCar = allowedCars.includes(car) ? car : '🏎️';
-    const selectedFlagColor = allowedColors.includes(String(flagColor).toLowerCase()) ? String(flagColor).toLowerCase() : '#00f3ff';
+    const selectedFlagColor = allowedColors.includes(String(flagColor).toLowerCase()) ? String(flagColor).toLowerCase() : '#00e5ff';
+    const token = String(playerToken || '').slice(0, 80);
+    if (!token) return socket.emit('player:error', { message: 'Не вдалося визначити сесію гравця. Онови сторінку.' });
 
     if (!rooms[code]) {
       return socket.emit('player:error', { message: 'Кімнату з таким кодом не знайдено!' });
+    }
+    const room = rooms[code];
+    if (Object.values(room.players).length >= 150) {
+      return socket.emit('player:error', { message: 'Кімната досягла максимальної кількості гравців.' });
     }
     if (!playerName) {
       return socket.emit('player:error', { message: 'Введи свій нік!' });
     }
 
-    const room = rooms[code];
-    const existing = Object.values(room.allPlayers).find(
-      p => p.name.toLowerCase() === playerName.toLowerCase()
+    const existing = Object.values(room.allPlayers).find(p => p.token === token);
+    const nameTaken = Object.values(room.allPlayers).find(p =>
+      p.token !== token && p.name.toLowerCase() === playerName.toLowerCase()
     );
+    if (nameTaken) {
+      return socket.emit('player:error', { message: 'Це ім’я вже зайняте в кімнаті.' });
+    }
 
     if (room.state !== 'lobby' && !existing) {
       return socket.emit('player:error', { message: 'Гонка вже почалася! Зачекай наступний турнір.' });
@@ -503,17 +548,15 @@ io.on('connection', (socket) => {
       existing.icon = selectedCar;
       existing.flagColor = selectedFlagColor;
       existing.color = selectedFlagColor;
+      existing.token = token;
       room.allPlayers[socket.id] = existing;
-      if (room.state === 'lobby') {
-        room.players[socket.id] = existing;
-      } else if (room.mode === 'team' && room.activeTeams[existing.teamId]) {
-        room.players[socket.id] = existing;
-      }
+      room.players[socket.id] = existing;
     } else {
       const assignedTeam = room.mode === 'team' ? room.teams[teamId] : null;
       const playerObj = {
         id: socket.id,
         name: playerName,
+        token,
         icon: selectedCar,
         flagColor: selectedFlagColor,
         color: selectedFlagColor,
@@ -658,6 +701,12 @@ io.on('connection', (socket) => {
   socket.on('player:volume', (volume) => {
     const { role, roomCode } = socket.data || {};
     if (role !== 'player' || !roomCode || !rooms[roomCode]) return;
+    const now = Date.now();
+    if (!socket.data.volumeWindow || now - socket.data.volumeWindow.start >= 1000) {
+      socket.data.volumeWindow = { start: now, count: 0 };
+    }
+    socket.data.volumeWindow.count += 1;
+    if (socket.data.volumeWindow.count > 20) return;
     const room = rooms[roomCode];
     const player = room.players[socket.id];
     if (!player) return;
@@ -974,16 +1023,28 @@ io.on('connection', (socket) => {
     const room = rooms[roomCode];
 
     if (role === 'host') {
-      clearRoomIntervals(room);
-      io.to(roomCode).emit('player:error', { message: 'Ведучий завершив кімнату.' });
-      delete rooms[roomCode];
-    } else if (role === 'player' && room.state === 'lobby') {
-      delete room.players[socket.id];
-      delete room.allPlayers[socket.id];
+      room.hostDisconnectedAt = Date.now();
+      room.hostDisconnectTimer = setTimeout(() => {
+        if (!rooms[roomCode] || rooms[roomCode].hostDisconnectedAt !== room.hostDisconnectedAt) return;
+        clearRoomIntervals(room);
+        io.to(roomCode).emit('player:error', { message: 'Ведучий завершив кімнату.' });
+        delete rooms[roomCode];
+      }, 120000);
+    } else if (role === 'player') {
+      const player = room.players[socket.id];
+      if (player) delete room.players[socket.id];
       io.to(room.hostId).emit('host:playersUpdated', Object.values(room.players));
     }
   });
 });
+
+function shutdown() {
+  clearInterval((global).__keepAliveInterval);
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(1), 5000).unref();
+}
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
 
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {

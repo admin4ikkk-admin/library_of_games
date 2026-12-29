@@ -12,10 +12,14 @@
       background: linear-gradient(-45deg, #020024, #090979, #003566, #001d3d);
       background-size: 400% 400%;
       animation: bgFlow 12s ease infinite;
+      height: 100vh;
+      overflow: hidden;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 16px;
+      padding: 8px;
+      touch-action: manipulation;
+      -webkit-text-size-adjust: 100%;
     }
     @keyframes bgFlow {
       0% { background-position: 0% 50%; }
@@ -25,19 +29,20 @@
     .card {
       width: 100%;
       max-width: 380px;
+      max-height: calc(100vh - 16px);
       background: rgba(10, 20, 45, 0.82);
       border: 1px solid rgba(0, 243, 255, 0.4);
       box-shadow: 0 0 25px rgba(0, 243, 255, 0.25);
       border-radius: 20px;
-      padding: 24px;
+      padding: 16px;
       text-align: center;
       backdrop-filter: blur(10px);
     }
-    h2 { margin-bottom: 14px; text-shadow: 0 0 10px #00f3ff; }
+    h2 { margin-bottom: 10px; text-shadow: 0 0 10px #00f3ff; }
     input {
       width: 100%;
       padding: 12px 14px;
-      margin-bottom: 12px;
+      margin-bottom: 8px;
       border-radius: 12px;
       border: 1px solid rgba(0, 243, 255, 0.4);
       background: rgba(255,255,255,0.08);
@@ -134,12 +139,12 @@
     }
     .hint { opacity: 0.8; font-size: 0.9rem; margin-top: 8px; }
 
-    .choice-title { margin: 14px 0 7px; font-size: 0.9rem; font-weight: 800; opacity: 0.9; }
-    .choice-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; margin-bottom: 8px; }
+    .choice-title { margin: 8px 0 5px; font-size: 0.82rem; font-weight: 800; opacity: 0.9; }
+    .choice-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin-bottom: 5px; touch-action: manipulation; }
     .choice-btn {
       width: 100%;
       min-width: 0;
-      height: 44px;
+      height: 38px;
       padding: 4px;
       margin: 0;
       display: grid;
@@ -148,9 +153,13 @@
       border: 2px solid rgba(255,255,255,0.18);
       box-shadow: none;
       font-size: 1.35rem;
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
     }
     .choice-btn.selected { border-color: #00f3ff; box-shadow: 0 0 12px rgba(0,243,255,.45); background: rgba(0,243,255,.12); }
-    .color-btn { height: 34px; font-size: 0; border-radius: 10px; border: 3px solid transparent; }
+    .color-btn { height: 30px; font-size: 0; border-radius: 10px; border: 3px solid transparent; }
     .color-btn.selected { border-color: #fff; box-shadow: 0 0 12px currentColor; }
   </style>
 </head>
@@ -200,8 +209,17 @@
     let micInterval = null;
     let savedSession = null;
     let myTeamId = null;
+    let playerToken = localStorage.getItem('race_player_token');
+    if (!playerToken) {
+      playerToken = `${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+      localStorage.setItem('race_player_token', playerToken);
+    }
+    const urlCode = new URLSearchParams(window.location.search).get('code');
+    if (/^\d{4}$/.test(urlCode || '')) {
+      document.getElementById('roomCode').value = urlCode;
+    }
     const cars = ['🏎️', '🚗', '🚙', '🛻', '🏍️', '🚕', '🚓', '🚜', '🚚', '🚌'];
-    const flagColors = ['#00f3ff', '#ff007f', '#39ff14', '#ffe600', '#bf00ff', '#ff6600', '#00ffcc', '#ff3366', '#ffffff', '#ff8a65', '#64b5f6', '#ffca28'];
+    const flagColors = ['#00e5ff', '#ff1493', '#39ff14', '#ffd600', '#7c3cff', '#ff5e00', '#245eff', '#ff1744', '#ffffff', '#00a86b', '#f500ff', '#00bfa5'];
     let selectedCar = localStorage.getItem('race_selected_car') || cars[0];
     let selectedFlagColor = localStorage.getItem('race_selected_flag_color') || flagColors[0];
     if (!cars.includes(selectedCar)) selectedCar = cars[0];
@@ -245,7 +263,7 @@
       joinBtn.disabled = true;
       joinBtn.textContent = 'Підключення…';
       joinBtn.style.pointerEvents = 'auto';
-      socket.emit('player:joinRoom', { roomCode, name, car: selectedCar, flagColor: selectedFlagColor });
+      socket.emit('player:joinRoom', { roomCode, name, car: selectedCar, flagColor: selectedFlagColor, playerToken });
       setTimeout(() => {
         if (joinBtn.disabled) {
           joinBtn.disabled = false;
@@ -271,7 +289,8 @@
             name,
             teamId: btn.dataset.tid,
             car: selectedCar,
-            flagColor: selectedFlagColor
+            flagColor: selectedFlagColor,
+            playerToken
           });
         };
       });
@@ -284,7 +303,7 @@
 
     socket.on('player:joined', ({ roomCode, mode, player }) => {
       myTeamId = player.teamId || null;
-      savedSession = { roomCode, name: player.name, teamId: myTeamId, car: player.icon, flagColor: player.flagColor };
+      savedSession = { roomCode, name: player.name, teamId: myTeamId, car: player.icon, flagColor: player.flagColor, playerToken };
       document.getElementById('joinBox').style.display = 'none';
       document.getElementById('teamBox').style.display = 'none';
       document.getElementById('waitBox').style.display = 'block';
