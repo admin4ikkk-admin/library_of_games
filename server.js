@@ -9,9 +9,6 @@ const server = http.createServer(app);
 const io = new Server(server);
 
 const HOST_PASSWORD = process.env.HOST_PASSWORD || 'Nakonechnyi2026!';
-if (process.env.NODE_ENV === 'production' && !process.env.HOST_PASSWORD) {
-  throw new Error('HOST_PASSWORD обов’язково має бути заданий у production.');
-}
 const DATA_DIR = path.join(__dirname, 'data');
 const SONGS_DIR = path.join(__dirname, 'public', 'songs');
 const SONGS_FILE = path.join(DATA_DIR, 'songs.json');
