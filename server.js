@@ -464,9 +464,13 @@ io.on('connection', (socket) => {
     console.log(`[${code}] Створено кімнату (${rooms[code].mode})`);
   });
 
-  socket.on('player:joinRoom', ({ roomCode, name, teamId }) => {
+  socket.on('player:joinRoom', ({ roomCode, name, teamId, car = '🏎️', flagColor = '#00f3ff' }) => {
     const code = (roomCode || '').trim();
     const playerName = (name || '').trim().slice(0, 16);
+    const allowedCars = ['🏎️', '🚗', '🚙', '🛻', '🏍️', '🚕', '🚓', '🚜', '🚚', '🚌'];
+    const allowedColors = ['#00f3ff', '#ff007f', '#39ff14', '#ffe600', '#bf00ff', '#ff6600', '#00ffcc', '#ff3366', '#ffffff', '#ff8a65', '#64b5f6', '#ffca28'];
+    const selectedCar = allowedCars.includes(car) ? car : '🏎️';
+    const selectedFlagColor = allowedColors.includes(String(flagColor).toLowerLowerCase()) ? String(flagColor).toLowerCase() : '#00f3ff';
 
     if (!rooms[code]) {
       return socket.emit('player:error', { message: 'Кімнату з таким кодом не знайдено!' });
@@ -496,6 +500,9 @@ io.on('connection', (socket) => {
       delete room.players[existing.id];
       delete room.allPlayers[existing.id];
       existing.id = socket.id;
+      existing.icon = selectedCar;
+      existing.flagColor = selectedFlagColor;
+      existing.color = selectedFlagColor;
       room.allPlayers[socket.id] = existing;
       if (room.state === 'lobby') {
         room.players[socket.id] = existing;
@@ -507,8 +514,9 @@ io.on('connection', (socket) => {
       const playerObj = {
         id: socket.id,
         name: playerName,
-        icon: assignedTeam ? assignedTeam.icon : ICONS[Math.floor(Math.random() * ICONS.length)],
-        color: assignedTeam ? assignedTeam.color : NEON_COLORS[Math.floor(Math.random() * NEON_COLORS.length)],
+        icon: selectedCar,
+        flagColor: selectedFlagColor,
+        color: selectedFlagColor,
         teamId: assignedTeam ? assignedTeam.id : null,
         teamName: assignedTeam ? assignedTeam.name : null,
         progress: 0,

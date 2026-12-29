@@ -133,6 +133,25 @@
       text-shadow: 0 0 10px rgba(0, 243, 255, 0.7);
     }
     .hint { opacity: 0.8; font-size: 0.9rem; margin-top: 8px; }
+
+    .choice-title { margin: 14px 0 7px; font-size: 0.9rem; font-weight: 800; opacity: 0.9; }
+    .choice-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; margin-bottom: 8px; }
+    .choice-btn {
+      width: 100%;
+      min-width: 0;
+      height: 44px;
+      padding: 4px;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      background: rgba(255,255,255,0.07);
+      border: 2px solid rgba(255,255,255,0.18);
+      box-shadow: none;
+      font-size: 1.35rem;
+    }
+    .choice-btn.selected { border-color: #00f3ff; box-shadow: 0 0 12px rgba(0,243,255,.45); background: rgba(0,243,255,.12); }
+    .color-btn { height: 34px; font-size: 0; border-radius: 10px; border: 3px solid transparent; }
+    .color-btn.selected { border-color: #fff; box-shadow: 0 0 12px currentColor; }
   </style>
 </head>
 <body>
@@ -141,6 +160,10 @@
     <h2>Вхід у гонку</h2>
     <input id="roomCode" placeholder="Код кімнати (4 цифри)" maxlength="4" inputmode="numeric" />
     <input id="playerName" placeholder="Твій нік" maxlength="16" />
+    <div class="choice-title">Обери машинку</div>
+    <div id="carChoices" class="choice-grid"></div>
+    <div class="choice-title">Колір плоски</div>
+    <div id="colorChoices" class="choice-grid"></div>
     <button id="joinBtn">Увійти</button>
     <div id="error" class="error"></div>
   </div>
@@ -177,12 +200,38 @@
     let micInterval = null;
     let savedSession = null;
     let myTeamId = null;
+    const cars = ['🏎️', '🚗', '🚙', '🛻', '🏍️', '🚕', '🚓', '🚜', '🚚', '🚌'];
+    const flagColors = ['#00f3ff', '#ff007f', '#39ff14', '#ffe600', '#bf00ff', '#ff6600', '#00ffcc', '#ff3366', '#ffffff', '#ff8a65', '#64b5f6', '#ffca28'];
+    let selectedCar = localStorage.getItem('race_selected_car') || cars[0];
+    let selectedFlagColor = localStorage.getItem('race_selected_flag_color') || flagColors[0];
+    if (!cars.includes(selectedCar)) selectedCar = cars[0];
+    if (!flagColors.includes(selectedFlagColor)) selectedFlagColor = flagColors[0];
+
+    function renderChoices() {
+      document.getElementById('carChoices').innerHTML = cars.map(car =>
+        `<button type="button" class="choice-btn ${car === selectedCar ? 'selected' : ''}" data-car="${car}" aria-label="Машинка ${car}">${car}</button>`
+      ).join('');
+      document.getElementById('colorChoices').innerHTML = flagColors.map(color =>
+        `<button type="button" class="choice-btn color-btn ${color === selectedFlagColor ? 'selected' : ''}" data-color="${color}" aria-label="Колір ${color}" style="background:${color};color:${color}"></button>`
+      ).join('');
+      document.querySelectorAll('[data-car]').forEach(btn => btn.onclick = () => {
+        selectedCar = btn.dataset.car;
+        localStorage.setItem('race_selected_car', selectedCar);
+        renderChoices();
+      });
+      document.querySelectorAll('[data-color]').forEach(btn => btn.onclick = () => {
+        selectedFlagColor = btn.dataset.color;
+        localStorage.setItem('race_selected_flag_color', selectedFlagColor);
+        renderChoices();
+      });
+    }
+    renderChoices();
 
     document.getElementById('joinBtn').onclick = () => {
       document.getElementById('error').textContent = '';
       const roomCode = document.getElementById('roomCode').value;
       const name = document.getElementById('playerName').value;
-      socket.emit('player:joinRoom', { roomCode, name });
+      socket.emit('player:joinRoom', { roomCode, name, car: selectedCar, flagColor: selectedFlagColor });
     };
 
     socket.on('player:selectTeam', ({ roomCode, name, teams }) => {
@@ -200,7 +249,9 @@
           socket.emit('player:joinRoom', {
             roomCode,
             name,
-            teamId: btn.dataset.tid
+            teamId: btn.dataset.tid,
+            car: selectedCar,
+            flagColor: selectedFlagColor
           });
         };
       });
@@ -213,7 +264,7 @@
 
     socket.on('player:joined', ({ roomCode, mode, player }) => {
       myTeamId = player.teamId || null;
-      savedSession = { roomCode, name: player.name, teamId: myTeamId };
+      savedSession = { roomCode, name: player.name, teamId: myTeamId, car: player.icon, flagColor: player.flagColor };
       document.getElementById('joinBox').style.display = 'none';
       document.getElementById('teamBox').style.display = 'none';
       document.getElementById('waitBox').style.display = 'block';
