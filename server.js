@@ -470,7 +470,7 @@ io.on('connection', (socket) => {
     const allowedCars = ['🏎️', '🚗', '🚙', '🛻', '🏍️', '🚕', '🚓', '🚜', '🚚', '🚌'];
     const allowedColors = ['#00f3ff', '#ff007f', '#39ff14', '#ffe600', '#bf00ff', '#ff6600', '#00ffcc', '#ff3366', '#ffffff', '#ff8a65', '#64b5f6', '#ffca28'];
     const selectedCar = allowedCars.includes(car) ? car : '🏎️';
-    const selectedFlagColor = allowedColors.includes(String(flagColor).toLowerLowerCase()) ? String(flagColor).toLowerCase() : '#00f3ff';
+    const selectedFlagColor = allowedColors.includes(String(flagColor).toLowerCase()) ? String(flagColor).toLowerCase() : '#00f3ff';
 
     if (!rooms[code]) {
       return socket.emit('player:error', { message: 'Кімнату з таким кодом не знайдено!' });
