@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+  <title>Сніжний бій</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+    html,body{height:100%;overflow:hidden;color:#fff;background:radial-gradient(circle at 50% 30%,#1e3a8a,#0f172a 65%,#020617);touch-action:manipulation}
+    .wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px;text-align:center}
+    .card{width:100%;max-width:420px;background:rgba(15,23,42,.88);border:1px solid rgba(56,189,248,.4);border-radius:22px;padding:22px}
+    .hidden{display:none!important}
+    input{width:100%;padding:14px;border-radius:12px;border:1px solid rgba(56,189,248,.4);background:rgba(255,255,255,.08);color:#fff;font-size:1.05rem;margin-bottom:10px;text-align:center;user-select:text;-webkit-user-select:text}
+    .btn{width:100%;border:0;border-radius:14px;padding:15px;font-weight:900;font-size:1.05rem;cursor:pointer;margin-top:8px}
+    .queen-btn{background:linear-gradient(135deg,#0284c7,#38bdf8);color:#fff}
+    .myk-btn{background:linear-gradient(135deg,#991b1b,#ef4444);color:#fff}
+    .auto-btn{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.3)}
+    .err{color:#ffd75a;min-height:20px;margin-top:8px}
+    /* Ігровий екран зі сніжкою */
+    .game-hud{position:fixed;top:16px;left:16px;right:16px;display:flex;justify-content:space-between;font-weight:900;font-size:1.1rem}
+    .snowball-btn{width:min(76vw,300px);height:min(76vw,300px);border-radius:50%;border:6px solid #e0f2fe;background:radial-gradient(circle at 32% 28%,#fff,#bae6fd 52%,#38bdf8);color:#0f172a;font-size:2.3rem;font-weight:1000;letter-spacing:2px;box-shadow:0 0 46px rgba(56,189,248,.75),inset 0 -14px 26px rgba(2,132,199,.45);display:grid;place-items:center;touch-action:manipulation;cursor:pointer;transition:transform .05s}
+    .snowball-btn:active,.snowball-btn.pop{transform:scale(.91)}
+    .my-taps{font-size:2.2rem;font-weight:1000;color:#ffd75a;margin-top:22px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section id="join" class="card">
+      <h2 style="color:#38bdf8;margin-bottom:10px">⛄ Сніжний бій</h2>
+      <input id="name" maxlength="16" placeholder="Твоє ім’я">
+      <input id="code" maxlength="4" inputmode="numeric" placeholder="Код кімнати">
+      <button id="joinBtn" class="btn queen-btn">Увійти</button>
+      <div id="err" class="err"></div>
+    </section>
+
+    <section id="pick" class="card hidden">
+      <h2 style="margin-bottom:10px">Обери сторону!</h2>
+      <button data-team="queen" class="btn queen-btn">❄️ Снігова королева</button>
+      <button data-team="mykolai" class="btn myk-btn">🎅 Миколайчик</button>
+      <button data-team="auto" class="btn auto-btn">🎲 Автоматично</button>
+    </section>
+
+    <section id="wait" class="card hidden">
+      <h2 id="waitTitle">Ти в команді!</h2>
+      <p id="waitSub" style="opacity:.85;margin-top:8px">Чекаємо старту від ведучого…</p>
+    </section>
+
+    <section id="play" class="hidden" style="display:flex;flex-direction:column;align-items:center">
+      <div class="game-hud">
+        <span id="teamTag">Команда</span>
+        <span id="timer">0:45</span>
+      </div>
+      <div id="throwBtn" class="snowball-btn">КИДАЙ!</div>
+      <div class="my-taps" id="myTaps">0</div>
+    </section>
+
+    <section id="done" class="card hidden">
+      <h2 id="doneTitle">Бій завершено!</h2>
+      <p id="doneSub" style="margin-top:10px;font-weight:800"></p>
+    </section>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io(), $ = id => document.getElementById(id);
+    const codeParam = new URLSearchParams(location.search).get('code');
+    if (codeParam) $('code').value = codeParam;
+    let playing = false, taps = 0, pending = 0, myTeamId = null, flushTimer = null;
+    const show = id => ['join','pick','wait','play','done'].forEach(s => $(s).classList.toggle('hidden', s !== id));
+
+    function join(teamId) {
+      socket.emit('snowball:join', { code: $('code').value.trim(), name: $('name').value.trim(), teamId });
+    }
+    $('joinBtn').onclick = () => join();
+    document.querySelectorAll('[data-team]').forEach(b => b.onclick = () => join(b.dataset.team));
+    socket.on('snowball:error', e => { $('err').textContent = e.message; });
+
+    socket.on('snowball:pickTeam', () => show('pick'));
+    socket.on('snowball:joined', ({ player, state }) => {
+      myTeamId = player.teamId;
+      const isQ = myTeamId === 'queen';
+      $('waitTitle').textContent = isQ ? '❄️ Ти за Снігову королеву!' : '🎅 Ти за Миколайчика!';
+      $('teamTag').textContent = isQ ? '❄️ Королева' : '🎅 Миколайчик';
+      $('teamTag').style.color = isQ ? '#38bdf8' : '#f87171';
+      show(state === 'playing' ? 'play' : 'wait');
+    });
+
+    socket.on('snowball:countdown', ({ count }) => {
+      $('waitTitle').textContent = `Старт через ${count}…`;
+      show('wait');
+    });
+
+    socket.on('snowball:started', ({ duration }) => {
+      playing = true; taps = 0; pending = 0;
+      $('myTaps').textContent = '0';
+      $('timer').textContent = `0:${String(duration).padStart(2,'0')}`;
+      show('play');
+      if (flushTimer) clearInterval(flushTimer);
+      flushTimer = setInterval(() => {
+        if (pending > 0 && playing) {
+          socket.emit('snowball:tapBatch', { count: pending });
+          pending = 0;
+        }
+      }, 150);
+    });
+
+    // Multi-touch friendly через pointerdown — можна бити кількома пальцями
+    $('throwBtn').addEventListener('pointerdown', e => {
+      if (!playing) return;
+      e.preventDefault();
+      taps += 1; pending += 1;
+      $('myTaps').textContent = taps;
+      $('throwBtn').classList.add('pop');
+      setTimeout(() => $('throwBtn').classList.remove('pop'), 65);
+      navigator.vibrate?.(10);
+    });
+
+    socket.on('snowball:timer', ({ timeLeft }) => {
+      $('timer').textContent = `${Math.floor(timeLeft/60)}:${String(timeLeft%60).padStart(2,'0')}`;
+    });
+    socket.on('snowball:finished', ({ winnerId }) => {
+      playing = false;
+      if (flushTimer) { clearInterval(flushTimer); flushTimer = null; }
+      $('doneTitle').textContent = winnerId === myTeamId ? '🏆 Твоя команда перемогла!' : winnerId === 'draw' ? '🤝 Нічия!' : 'Дякуємо за гру!';
+      $('doneSub').textContent = `Твоїх кидків: ${taps}`;
+      show('done');
+    });
+    socket.on('snowball:reset', () => {
+      playing = false; taps = 0; pending = 0;
+      if (flushTimer) { clearInterval(flushTimer); flushTimer = null; }
+      $('waitSub').textContent = 'Очікуємо нового раунду!';
+      show('wait');
+    });
+  </script>
+</body>
+</html>

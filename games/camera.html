@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Камера правди — Ведучий</title>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,sans-serif}
+    body{min-height:100vh;color:#fff;background:linear-gradient(135deg,#04031c,#0c164f,#021a36);overflow:hidden}
+    .topbar{height:60px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;background:rgba(6,12,32,.86);border-bottom:1px solid rgba(0,243,255,.3);backdrop-filter:blur(10px);position:relative;z-index:20}
+    .brand{font-weight:900;letter-spacing:1.5px;color:#00f3ff}.actions{display:flex;gap:8px;align-items:center}
+    .btn{border:0;border-radius:10px;padding:9px 14px;font-weight:800;cursor:pointer;font-size:.92rem}
+    .btn:disabled{opacity:.45;cursor:not-allowed}
+    .primary{background:linear-gradient(90deg,#00f3ff,#00b4d8);color:#020024}
+    .pink{background:linear-gradient(90deg,#ff007f,#ff5c8a);color:#fff}
+    .ghost{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.25)}
+    .screen{display:none;height:calc(100vh - 60px);padding:20px;overflow:auto;flex-direction:column;align-items:center}
+    .screen.active{display:flex}
+    .card{background:rgba(10,20,48,.85);border:1px solid rgba(0,243,255,.35);border-radius:22px;padding:24px;backdrop-filter:blur(10px);max-width:560px;width:100%;text-align:center}
+    h1{font-size:2.4rem;text-shadow:0 0 18px rgba(0,243,255,.7);margin-bottom:12px}
+    input,select{width:100%;padding:12px;border-radius:10px;border:1px solid rgba(0,243,255,.4);background:rgba(255,255,255,.08);color:#fff;font-size:1rem;margin:8px 0;outline:none}
+    .lobby-grid{display:grid;grid-template-columns:320px 1fr;gap:20px;width:100%;max-width:1180px}
+    #qr{background:#fff;padding:10px;border-radius:14px;display:inline-block;margin:10px 0}
+    .code{font-size:3rem;font-weight:900;letter-spacing:8px;color:#00f3ff}
+    .players-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;justify-content:center}
+    .chip{padding:7px 12px;border-radius:999px;background:rgba(0,243,255,.14);border:1px solid rgba(0,243,255,.4);font-weight:700}
+    .prompt-banner{width:100%;max-width:1320px;display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:14px;background:rgba(8,18,46,.88);padding:12px 20px;border-radius:16px;border:1px solid rgba(255,0,127,.45)}
+    .prompt-text{font-size:1.6rem;font-weight:900;color:#ffd75a}
+    .mosaic{width:100%;max-width:1320px;display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px;padding-bottom:30px}
+    .tile{position:relative;border-radius:16px;overflow:hidden;border:2px solid #00f3ff;box-shadow:0 0 18px rgba(0,243,255,.32);background:#070d24;animation:popIn .35s ease}
+    @keyframes popIn{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+    .tile img{width:100%;aspect-ratio:3/4;object-fit:cover;display:block}
+    .tile-meta{position:absolute;inset:auto 0 0;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;background:linear-gradient(transparent,rgba(0,0,0,.85));font-weight:800}
+    .tile-likes{color:#ff5c8a}
+    .tile-del{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;cursor:pointer;font-size:.9rem}
+    .hearts-layer{position:fixed;inset:0;pointer-events:none;z-index:40;overflow:hidden}
+    .float-heart{position:absolute;bottom:20px;font-size:2rem;animation:heartUp 1.4s ease-out forwards}
+    @keyframes heartUp{to{transform:translateY(-220px) scale(1.4);opacity:0}}
+    .podium{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;align-items:flex-end;margin:20px 0}
+    .win-card{width:250px;background:rgba(10,20,48,.92);border:2px solid #00f3ff;border-radius:20px;overflow:hidden;text-align:center}
+    .win-card.first{width:290px;border-color:#ffd75a;box-shadow:0 0 36px rgba(255,215,90,.45)}
+    .win-card img{width:100%;aspect-ratio:3/4;object-fit:cover;display:block}
+    .win-info{padding:12px;font-weight:900}
+    @media(max-width:780px){.lobby-grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand">📸 КАМЕРА ПРАВДИ</div>
+    <div class="actions">
+      <button id="fullscreenBtn" class="btn ghost">⛶</button>
+      <button id="backBtn" class="btn ghost">← Назад</button>
+    </div>
+  </div>
+  <div id="heartsLayer" class="hearts-layer"></div>
+
+  <section id="setup" class="screen active" style="justify-content:center">
+    <div class="card">
+      <h1>Камера правди</h1>
+      <p style="opacity:.8;margin-bottom:14px">Фронтальна камера → неонова мозаїка → лайки від залу</p>
+      <label style="font-weight:700;opacity:.85">Режим голосування</label>
+      <select id="modeSelect">
+        <option value="stream">Стрім-лайки (можна тапати багато разів)</option>
+        <option value="single">1 лайк від гостя за фото</option>
+      </select>
+      <label style="font-weight:700;opacity:.85">Стартове завдання</label>
+      <input id="promptInput" placeholder="Найщиріший подив">
+      <button id="createBtn" class="btn primary" style="width:100%;margin-top:12px;padding:14px">Створити кімнату</button>
+    </div>
+  </section>
+
+  <section id="lobby" class="screen">
+    <div class="lobby-grid">
+      <div class="card">
+        <div id="qr"></div>
+        <div id="roomCode" class="code">----</div>
+        <label style="font-weight:700;opacity:.85">Завдання раунду</label>
+        <select id="promptPreset"></select>
+        <input id="lobbyPrompt" placeholder="Або своє завдання...">
+        <button id="startCaptureBtn" class="btn pink" style="width:100%;margin-top:10px;padding:14px">📸 Почати фотосесію</button>
+      </div>
+      <div class="card" style="max-width:none">
+        <h2>Гравці (<span id="playerCount">0</span>)</h2>
+        <div id="playersList" class="players-list"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="stage" class="screen">
+    <div class="prompt-banner">
+      <div>
+        <div id="phaseLabel" style="font-size:.82rem;color:#00f3ff;font-weight:800;letter-spacing:1px">ЗРОБІТЬ СЕЛФІ</div>
+        <div id="activePrompt" class="prompt-text">—</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <span style="font-weight:900;color:#00f3ff">Фото: <span id="photoCount">0</span></span>
+        <button id="toVotingBtn" class="btn pink">❤️ Відкрити лайки</button>
+        <button id="finishBtn" class="btn primary" style="display:none">🏆 Переможець</button>
+      </div>
+    </div>
+    <div id="mosaic" class="mosaic"></div>
+  </section>
+
+  <section id="results" class="screen" style="justify-content:center">
+    <h1>🏆 Найсмішніші кадри</h1>
+    <div id="podium" class="podium"></div>
+    <div style="display:flex;gap:12px">
+      <button id="nextPromptBtn" class="btn pink">Наступне завдання</button>
+      <button id="resetBtn" class="btn ghost">У лобі</button>
+    </div>
+  </section>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io(), $ = id => document.getElementById(id);
+    let password = '', hostAuthed = false, pendingCreate = false, state = null;
+    const photosMap = new Map();
+
+    const show = id => { document.querySelectorAll('.screen').forEach(s => s.classList.remove('active')); $(id).classList.add('active'); };
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+
+    function auth() { if (password) socket.emit('host:auth', password); }
+    socket.on('connect', auth);
+    if (window.parent !== window) {
+      window.addEventListener('message', e => { if (e.data?.type === 'camera:auth') { password = e.data.password || ''; auth(); } });
+    } else {
+      password = prompt('Пароль ведучого:') || ''; auth();
+    }
+    socket.on('host:authSuccess', () => {
+      hostAuthed = true;
+      if (pendingCreate) { pendingCreate = false; doCreate(); }
+    });
+    socket.on('host:authError', e => alert(e.message || 'Помилка авторизації'));
+    socket.on('camera:error', e => alert(e.message || 'Помилка'));
+
+    function hostMsg(type) {
+      if (window.parent !== window) window.parent.postMessage(type, '*');
+      else if (type === 'tunnel:back') location.href = '/';
+      else if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+      else document.exitFullscreen?.().catch(() => {});
+    }
+    $('backBtn').onclick = () => hostMsg('tunnel:back');
+    $('fullscreenBtn').onclick = () => hostMsg('tunnel:fullscreen');
+
+    function doCreate() {
+      socket.emit('camera:createRoom', { mode: $('modeSelect').value, prompt: $('promptInput').value.trim() });
+    }
+    $('createBtn').onclick = () => { if (hostAuthed) doCreate(); else { pendingCreate = true; auth(); } };
+
+    socket.on('camera:roomCreated', s => {
+      state = s;
+      $('roomCode').textContent = s.code;
+      $('qr').innerHTML = '';
+      new QRCode($('qr'), { text: `${location.origin}/camera-player.html?code=${s.code}`, width: 190, height: 190 });
+      $('promptPreset').innerHTML = s.prompts.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+      $('lobbyPrompt').value = s.prompt;
+      renderState(s);
+      show('lobby');
+    });
+
+    $('promptPreset').onchange = () => { $('lobbyPrompt').value = $('promptPreset').value; };
+    $('startCaptureBtn').onclick = () => {
+      socket.emit('camera:startCapture', { prompt: $('lobbyPrompt').value.trim() || $('promptPreset').value });
+    };
+    $('toVotingBtn').onclick = () => socket.emit('camera:startVoting');
+    $('finishBtn').onclick = () => socket.emit('camera:finish');
+    $('nextPromptBtn').onclick = () => {
+      const list = state?.prompts || [];
+      const next = list[Math.floor(Math.random() * list.length)] || 'Нове селфі!';
+      socket.emit('camera:startCapture', { prompt: next });
+    };
+    $('resetBtn').onclick = () => socket.emit('camera:reset');
+
+    function renderState(s) {
+      state = s;
+      $('playerCount').textContent = s.playerCount;
+      $('photoCount').textContent = s.photoCount;
+      $('activePrompt').textContent = s.prompt;
+      $('playersList').innerHTML = s.players.map(p => `<span class="chip">${esc(p.name)}${p.submitted ? ' ✓' : ''}</span>`).join('') || '<span style="opacity:.55">Очікуємо гостей…</span>';
+      if (s.state === 'lobby') show('lobby');
+      else if (s.state === 'capturing') {
+        $('phaseLabel').textContent = '📸 ЗРОБІТЬ СЕЛФІ';
+        $('toVotingBtn').style.display = 'inline-block';
+        $('finishBtn').style.display = 'none';
+        show('stage');
+      } else if (s.state === 'voting') {
+        $('phaseLabel').textContent = '❤️ ГОЛОСУЙТЕ ЗА НАЙСМІШНІШЕ';
+        $('toVotingBtn').style.display = 'none';
+        $('finishBtn').style.display = 'inline-block';
+        show('stage');
+      }
+    }
+
+    function upsertTile(p) {
+      for (const [id, old] of photosMap) {
+        if (old.playerId === p.playerId && id !== p.id) {
+          photosMap.delete(id);
+          document.getElementById(`tile-${id}`)?.remove();
+        }
+      }
+      photosMap.set(p.id, p);
+      if (document.getElementById(`tile-${p.id}`)) return;
+      const el = document.createElement('div');
+      el.className = 'tile';
+      el.id = `tile-${p.id}`;
+      el.innerHTML = `<img src="${p.dataUrl}" alt=""><button class="tile-del" title="Прибрати">×</button><div class="tile-meta"><span>${esc(p.playerName)}</span><span class="tile-likes">❤️ <b id="lk-${p.id}">${p.likes}</b></span></div>`;
+      el.querySelector('.tile-del').onclick = () => socket.emit('camera:removePhoto', { photoId: p.id });
+      $('mosaic').prepend(el);
+    }
+
+    function spawnHeart(tileId) {
+      const tile = document.getElementById(`tile-${tileId}`);
+      const h = document.createElement('div');
+      h.className = 'float-heart';
+      h.textContent = '❤️';
+      const rect = tile ? tile.getBoundingClientRect() : null;
+      h.style.left = rect ? `${rect.left + rect.width * (0.2 + Math.random() * 0.6)}px` : `${15 + Math.random() * 70}%`;
+      if (rect) h.style.top = `${rect.top + rect.height * 0.5}px`;
+      $('heartsLayer').appendChild(h);
+      setTimeout(() => h.remove(), 1400);
+    }
+
+    socket.on('camera:state', renderState);
+    socket.on('camera:photosReset', () => { photosMap.clear(); $('mosaic').innerHTML = ''; });
+    socket.on('camera:photoAdded', upsertTile);
+    socket.on('camera:photoRemoved', ({ photoId }) => {
+      photosMap.delete(photoId);
+      document.getElementById(`tile-${photoId}`)?.remove();
+    });
+    socket.on('camera:likeUpdate', ({ photoId, likes }) => {
+      const el = document.getElementById(`lk-${photoId}`);
+      if (el) el.textContent = likes;
+      spawnHeart(photoId);
+    });
+    socket.on('camera:results', ({ top }) => {
+      const medals = ['🥇', '🥈', '🥉'];
+      $('podium').innerHTML = (top || []).map((p, i) => `
+        <div class="win-card ${i === 0 ? 'first' : ''}">
+          <img src="${p.dataUrl}" alt="">
+          <div class="win-info">${medals[i] || ''} ${esc(p.playerName)}<br><span style="color:#ff5c8a">❤️ ${p.likes}</span></div>
+        </div>
+      `).join('');
+      show('results');
+    });
+  </script>
+</body>
+</html>

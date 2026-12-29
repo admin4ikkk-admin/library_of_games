@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Сніжний бій — Ведучий</title>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,sans-serif}
+    body{height:100vh;overflow:hidden;color:#fff;background:radial-gradient(circle at 50% 25%,#1e40af,#0f172a 65%,#020617)}
+    .topbar{height:58px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;background:rgba(2,6,23,.82);border-bottom:1px solid rgba(56,189,248,.35);position:relative;z-index:30}
+    .brand{font-weight:900;letter-spacing:1.5px;color:#38bdf8}.actions{display:flex;gap:8px}
+    .btn{border:0;border-radius:10px;padding:9px 14px;font-weight:800;cursor:pointer}
+    .primary{background:linear-gradient(90deg,#38bdf8,#22c55e);color:#020617}
+    .ghost{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.25)}
+    .screen{display:none;position:absolute;inset:58px 0 0;align-items:center;justify-content:center;padding:18px}
+    .screen.active{display:flex}
+    .card{background:rgba(15,23,42,.9);border:1px solid rgba(56,189,248,.4);border-radius:24px;padding:24px;text-align:center;max-width:520px;width:100%}
+    select{width:100%;padding:12px;border-radius:10px;background:#0f172a;border:1px solid rgba(56,189,248,.4);color:#fff;margin:8px 0 14px;font-size:1rem}
+    .lobby-grid{display:grid;grid-template-columns:300px 1fr 1fr;gap:18px;width:min(1180px,96vw)}
+    #qr{background:#fff;padding:10px;border-radius:14px;display:inline-block;margin:10px 0}
+    .code{font-size:2.8rem;font-weight:900;letter-spacing:8px;color:#ffd75a}
+    /* Арена сніжного бою */
+    #arenaCanvas{position:absolute;inset:0;width:100%;height:100%;z-index:1}
+    .hud{position:absolute;top:18px;left:0;right:0;z-index:10;display:grid;grid-template-columns:1fr auto 1fr;gap:18px;align-items:center;padding:0 28px}
+    .team-score{border-radius:18px;padding:12px 22px;text-align:center;box-shadow:0 12px 30px rgba(0,0,0,.45)}
+    .team-score.queen{background:linear-gradient(135deg,#0284c7,#38bdf8);border:2px solid #bae6fd;justify-self:start;min-width:210px}
+    .team-score.mykolai{background:linear-gradient(135deg,#991b1b,#ef4444);border:2px solid #fecaca;justify-self:end;min-width:210px}
+    .score-name{font-size:.95rem;font-weight:900;text-transform:uppercase;letter-spacing:1px}
+    .score-num{font-size:2.7rem;font-weight:1000;line-height:1.1}
+    .mid-title{text-align:center}
+    .mid-title h1{font-size:2rem;letter-spacing:2px;text-shadow:0 4px 16px rgba(0,0,0,.8)}
+    .mid-timer{font-size:2.4rem;font-weight:1000;color:#ffd75a;text-shadow:0 0 18px rgba(255,215,90,.65)}
+    /* Слоти під персонажів (легко замінити на PNG/WebP/GIF пізніше) */
+    .fighter{position:absolute;bottom:14%;z-index:5;width:190px;text-align:center;transition:transform .12s}
+    .fighter.queen{left:8%}
+    .fighter.mykolai{right:8%}
+    .fighter.hit{transform:scale(.9) rotate(-6deg)}
+    .fighter.mykolai.hit{transform:scale(.9) rotate(6deg)}
+    .fighter-icon{font-size:6.8rem;filter:drop-shadow(0 16px 24px rgba(0,0,0,.6))}
+    .fighter-label{font-weight:900;background:rgba(2,6,23,.7);padding:4px 12px;border-radius:999px;display:inline-block;margin-top:4px;font-size:.9rem}
+    .countdown-num{font-size:14rem;font-weight:1000;color:#ffd75a;text-shadow:0 0 40px #38bdf8;z-index:20}
+    .leader-row{display:flex;justify-content:space-between;padding:8px 12px;background:rgba(255,255,255,.07);border-radius:10px;margin:5px 0;font-weight:800}
+    @media(max-width:860px){.lobby-grid{grid-template-columns:1fr}.fighter-icon{font-size:4rem}}
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand">⛄ СНІЖНИЙ БІЙ</div>
+    <div class="actions"><button id="fsBtn" class="btn ghost">⛶</button><button id="backBtn" class="btn ghost">← Назад</button></div>
+  </div>
+
+  <section id="setup" class="screen active">
+    <div class="card">
+      <h1 style="margin-bottom:8px">Сніжний бій</h1>
+      <p style="opacity:.8;margin-bottom:14px">❄️ Снігова королева vs 🎅 Миколайчик</p>
+      <label>Тривалість раунду</label>
+      <select id="durSelect">
+        <option value="30">30 секунд</option><option value="45" selected>45 секунд</option><option value="60">60 секунд</option><option value="90">90 секунд</option>
+      </select>
+      <label>Підрахунок балів</label>
+      <select id="scoringSelect">
+        <option value="balanced" selected>Баланс (справедливо при різній кількості гравців)</option>
+        <option value="raw">Прямі тапи (кожен тап = 1 бал)</option>
+      </select>
+      <button id="createBtn" class="btn primary" style="width:100%;padding:14px">Створити арену</button>
+    </div>
+  </section>
+
+  <section id="lobby" class="screen">
+    <div class="lobby-grid">
+      <div class="card">
+        <div id="qr"></div>
+        <div id="roomCode" class="code">----</div>
+        <button id="startBtn" class="btn primary" style="width:100%;margin-top:12px;padding:14px" disabled>Почати бій!</button>
+      </div>
+      <div class="card" style="border-color:#38bdf8">
+        <h2 style="color:#38bdf8">❄️ Снігова королева (<span id="qCount">0</span>)</h2>
+        <div id="qList" style="margin-top:10px;opacity:.9"></div>
+      </div>
+      <div class="card" style="border-color:#ef4444">
+        <h2 style="color:#ef4444">🎅 Миколайчик (<span id="mCount">0</span>)</h2>
+        <div id="mList" style="margin-top:10px;opacity:.9"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="countdown" class="screen">
+    <div id="cdNum" class="countdown-num">3</div>
+  </section>
+
+  <section id="arena" class="screen" style="padding:0">
+    <canvas id="arenaCanvas"></canvas>
+    <div class="hud">
+      <div class="team-score queen">
+        <div class="score-name">Снігова королева</div>
+        <div class="score-num" id="qScore">0</div>
+      </div>
+      <div class="mid-title">
+        <h1>СНІЖНИЙ БІЙ</h1>
+        <div class="mid-timer" id="timer">0:45</div>
+      </div>
+      <div class="team-score mykolai">
+        <div class="score-name">Миколайчик</div>
+        <div class="score-num" id="mScore">0</div>
+      </div>
+    </div>
+    <div id="fighterQueen" class="fighter queen">
+      <div class="fighter-icon">👸❄️</div>
+      <div class="fighter-label">Снігова королева</div>
+    </div>
+    <div id="fighterMykolai" class="fighter mykolai">
+      <div class="fighter-icon">🎅</div>
+      <div class="fighter-label">Миколайчик</div>
+    </div>
+  </section>
+
+  <section id="finished" class="screen">
+    <div class="card" style="max-width:600px">
+      <h1 id="winTitle" style="color:#ffd75a;margin-bottom:8px">Перемога!</h1>
+      <div id="finalScores" style="font-size:1.3rem;font-weight:900;margin-bottom:14px"></div>
+      <div id="leaders"></div>
+      <button id="resetBtn" class="btn ghost" style="margin-top:14px">Назад у лобі</button>
+    </div>
+  </section>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io(), $ = id => document.getElementById(id);
+    let password = '', authed = false, pending = false;
+    const show = id => { document.querySelectorAll('.screen').forEach(s => s.classList.remove('active')); $(id).classList.add('active'); };
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    const fmt = s => `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+    const fmtScore = v => Number.isInteger(v) ? String(v) : v.toFixed(2).replace('.', ',');
+
+    function auth() { if (password) socket.emit('host:auth', password); }
+    socket.on('connect', auth);
+    if (window.parent !== window) window.addEventListener('message', e => { if (e.data?.type === 'snowball:auth') { password = e.data.password || ''; auth(); } });
+    else { password = prompt('Пароль ведучого:') || ''; auth(); }
+    socket.on('host:authSuccess', () => { authed = true; if (pending) { pending = false; createRoom(); } });
+    socket.on('host:authError', e => alert(e.message || 'Помилка авторизації'));
+    socket.on('snowball:error', e => alert(e.message || 'Помилка'));
+
+    function hostMsg(t) {
+      if (window.parent !== window) window.parent.postMessage(t, '*');
+      else if (t === 'tunnel:back') location.href = '/';
+      else if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+      else document.exitFullscreen?.().catch(() => {});
+    }
+    $('backBtn').onclick = () => hostMsg('tunnel:back');
+    $('fsBtn').onclick = () => hostMsg('tunnel:fullscreen');
+
+    function createRoom() { socket.emit('snowball:createRoom', { duration: Number($('durSelect').value), scoringMode: $('scoringSelect').value }); }
+    $('createBtn').onclick = () => { if (authed) createRoom(); else { pending = true; auth(); } };
+    $('startBtn').onclick = () => socket.emit('snowball:start');
+    $('resetBtn').onclick = () => socket.emit('snowball:reset');
+
+    socket.on('snowball:roomCreated', ({ code, duration }) => {
+      $('roomCode').textContent = code;
+      $('timer').textContent = fmt(duration);
+      $('qr').innerHTML = '';
+      new QRCode($('qr'), { text: `${location.origin}/snowball-player.html?code=${code}`, width: 190, height: 190 });
+      show('lobby');
+    });
+
+    socket.on('snowball:playersUpdated', ({ teams, players }) => {
+      const q = players.filter(p => p.teamId === 'queen');
+      const m = players.filter(p => p.teamId === 'mykolai');
+      $('qCount').textContent = teams.queen.playerCount;
+      $('mCount').textContent = teams.mykolai.playerCount;
+      $('qList').textContent = q.map(p => p.name).join(', ') || 'Очікуємо гравців…';
+      $('mList').textContent = m.map(p => p.name).join(', ') || 'Очікуємо гравців…';
+      $('startBtn').disabled = players.length === 0;
+    });
+
+    socket.on('snowball:countdown', ({ count }) => { $('cdNum').textContent = count; show('countdown'); });
+    socket.on('snowball:started', ({ duration, teams }) => {
+      $('timer').textContent = fmt(duration);
+      $('qScore').textContent = fmtScore(teams.queen.score);
+      $('mScore').textContent = fmtScore(teams.mykolai.score);
+      snowballs.length = 0; particles.length = 0;
+      show('arena'); resize();
+    });
+    socket.on('snowball:timer', ({ timeLeft }) => { $('timer').textContent = fmt(timeLeft); });
+    socket.on('snowball:tick', ({ teams, burst }) => {
+      $('qScore').textContent = fmtScore(teams.queen.score);
+      $('mScore').textContent = fmtScore(teams.mykolai.score);
+      const qThrow = Math.min(4, Math.ceil((burst.queen || 0) / 3));
+      const mThrow = Math.min(4, Math.ceil((burst.mykolai || 0) / 3));
+      for (let i = 0; i < qThrow; i++) spawnSnowball('queen');
+      for (let i = 0; i < mThrow; i++) spawnSnowball('mykolai');
+    });
+    socket.on('snowball:finished', ({ winnerId, teams, leaders }) => {
+      $('winTitle').textContent = winnerId === 'queen' ? '❄️ Перемогла Снігова королева!' : winnerId === 'mykolai' ? '🎅 Переміг Миколайчик!' : '🤝 Нічия!';
+      $('finalScores').textContent = `Снігова королева: ${fmtScore(teams.queen.score)} — Миколайчик: ${fmtScore(teams.mykolai.score)}`;
+      $('leaders').innerHTML = (leaders || []).map((p, i) => `<div class="leader-row"><span>${i+1}. ${p.teamId === 'queen' ? '❄️' : '🎅'} ${esc(p.name)}</span><span>${p.taps} тапів</span></div>`).join('');
+      show('finished');
+    });
+    socket.on('snowball:reset', ({ teams }) => {
+      $('qScore').textContent = '0'; $('mScore').textContent = '0';
+      $('qCount').textContent = teams.queen.playerCount; $('mCount').textContent = teams.mykolai.playerCount;
+      show('lobby');
+    });
+
+    // Проста Canvas-сцена: сніг, ялинка по центру, дугові сніжки та вибухи
+    const canvas = $('arenaCanvas'), ctx = canvas.getContext('2d');
+    const snowballs = [], particles = [], flakes = Array.from({ length: 65 }, () => ({ x: Math.random(), y: Math.random(), r: 1 + Math.random() * 2.5, s: 0.04 + Math.random() * 0.08 }));
+    function resize() { canvas.width = canvas.clientWidth || innerWidth; canvas.height = canvas.clientHeight || innerHeight; }
+    addEventListener('resize', resize); resize();
+
+    function spawnSnowball(from) {
+      if (snowballs.length > 42) return;
+      const w = canvas.width, h = canvas.height;
+      const startX = from === 'queen' ? w * 0.16 : w * 0.84;
+      const targetX = from === 'queen' ? w * 0.84 : w * 0.16;
+      snowballs.push({ from, x: startX, y: h * 0.68, sx: startX, tx: targetX, t: 0, dur: 0.55 + Math.random() * 0.25, arc: 150 + Math.random() * 140 });
+    }
+
+    function hitEffect(targetTeam, x, y) {
+      const el = $(targetTeam === 'queen' ? 'fighterQueen' : 'fighterMykolai');
+      el.classList.add('hit'); setTimeout(() => el.classList.remove('hit'), 110);
+      for (let i = 0; i < 9; i++) {
+        particles.push({ x, y, vx: (Math.random() - 0.5) * 260, vy: (Math.random() - 0.7) * 240, life: 0.45 });
+      }
+    }
+
+    let last = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      // Сніговий пагорб та ялинка по центру
+      ctx.fillStyle = '#e0f2fe'; ctx.beginPath(); ctx.ellipse(w/2, h*0.95, w*0.72, h*0.24, 0, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#0f5132';
+      ctx.beginPath(); ctx.moveTo(w/2, h*0.33); ctx.lineTo(w/2-95, h*0.78); ctx.lineTo(w/2+95, h*0.78); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ffd75a'; ctx.beginPath(); ctx.arc(w/2, h*0.32, 12, 0, Math.PI*2); ctx.fill();
+
+      // Сніжинки
+      ctx.fillStyle = 'rgba(255,255,255,.75)';
+      flakes.forEach(f => { f.y = (f.y + f.s * dt) % 1; ctx.beginPath(); ctx.arc(f.x*w, f.y*h, f.r, 0, Math.PI*2); ctx.fill(); });
+
+      // Летючі сніжки
+      for (let i = snowballs.length - 1; i >= 0; i--) {
+        const b = snowballs[i]; b.t += dt / b.dur;
+        b.x = b.sx + (b.tx - b.sx) * b.t;
+        b.y = h * 0.68 - Math.sin(Math.min(1, b.t) * Math.PI) * b.arc;
+        ctx.fillStyle = b.from === 'queen' ? '#bae6fd' : '#fff';
+        ctx.shadowColor = b.from === 'queen' ? '#38bdf8' : '#f87171'; ctx.shadowBlur = 14;
+        ctx.beginPath(); ctx.arc(b.x, b.y, 13, 0, Math.PI*2); ctx.fill();
+        ctx.shadowBlur = 0;
+        if (b.t >= 1) { hitEffect(b.from === 'queen' ? 'mykolai' : 'queen', b.tx, h * 0.68); snowballs.splice(i, 1); }
+      }
+
+      // Частинки вибуху сніжки
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i]; p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 420 * dt;
+        ctx.fillStyle = `rgba(255,255,255,${Math.max(0, p.life*2)})`;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, Math.PI*2); ctx.fill();
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

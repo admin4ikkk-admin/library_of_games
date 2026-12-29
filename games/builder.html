@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Будівництво — Ведучий</title>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,sans-serif}
+    body{min-height:100vh;color:#fff;background:linear-gradient(135deg,#040821,#0b1d4a,#06152d);overflow:hidden}
+    .topbar{height:60px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;background:rgba(6,12,32,.86);border-bottom:1px solid rgba(0,243,255,.3)}
+    .brand{font-weight:900;color:#00f3ff}.actions{display:flex;gap:8px}
+    .btn{border:0;border-radius:10px;padding:9px 14px;font-weight:800;cursor:pointer}
+    .primary{background:linear-gradient(90deg,#00f3ff,#39ff14);color:#041022}
+    .pink{background:linear-gradient(90deg,#ff007f,#ff5c8a);color:#fff}
+    .ghost{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.25)}
+    .screen{display:none;height:calc(100vh - 60px);padding:20px;overflow:auto;flex-direction:column;align-items:center}
+    .screen.active{display:flex}
+    .card{background:rgba(10,20,48,.86);border:1px solid rgba(0,243,255,.35);border-radius:20px;padding:22px;width:100%;max-width:560px;text-align:center}
+    select{width:100%;padding:12px;border-radius:10px;background:#0d1c3d;border:1px solid rgba(0,243,255,.4);color:#fff;margin:6px 0 14px;font-size:1rem}
+    .lobby-grid{display:grid;grid-template-columns:300px 1fr;gap:20px;width:100%;max-width:1200px}
+    #qr{background:#fff;padding:10px;border-radius:14px;display:inline-block;margin:10px 0}
+    .code{font-size:2.8rem;font-weight:900;letter-spacing:8px;color:#00f3ff}
+    .teams-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;width:100%;max-width:1320px}
+    .team-card{background:rgba(10,20,48,.88);border:2px solid #00f3ff;border-radius:18px;padding:14px;text-align:center;transition:transform .2s}
+    .team-card.pulse{transform:scale(1.03)}
+    .team-card svg{width:100%;height:230px;display:block;margin:8px auto}
+    .stage-head{width:100%;max-width:1320px;display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:12px;flex-wrap:wrap}
+    .timer{font-size:2.4rem;font-weight:900;color:#ffd75a}
+    .winner-box svg{width:340px;height:340px;display:block;margin:12px auto}
+    @media(max-width:780px){.lobby-grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand">🎄 ЯЛИНКА / БУДИНОК</div>
+    <div class="actions"><button id="fsBtn" class="btn ghost">⛶</button><button id="backBtn" class="btn ghost">← Назад</button></div>
+  </div>
+
+  <section id="setup" class="screen active" style="justify-content:center">
+    <div class="card">
+      <h1 style="margin-bottom:12px">Командне будівництво</h1>
+      <label>Що будуємо?</label>
+      <select id="themeSelect">
+        <option value="tree">🎄 Ялинка (Новий рік)</option>
+        <option value="house">🏠 Будинок для молодят (Весілля)</option>
+      </select>
+      <label>Кількість команд</label>
+      <select id="teamCount">
+        <option value="2">2 команди</option><option value="3" selected>3 команди</option><option value="4">4 команди</option><option value="5">5 команд</option><option value="6">6 команд</option>
+      </select>
+      <label>Час будівництва</label>
+      <select id="durSelect">
+        <option value="45">45 сек</option><option value="60" selected>60 сек</option><option value="90">90 сек</option><option value="120">120 сек</option>
+      </select>
+      <label>Хто обирає переможця?</label>
+      <select id="voteMode">
+        <option value="guests">Усі гості голосують</option>
+        <option value="host">Ведучий / молодята</option>
+      </select>
+      <button id="createBtn" class="btn primary" style="width:100%;padding:14px">Створити кімнату</button>
+    </div>
+  </section>
+
+  <section id="lobby" class="screen">
+    <div class="lobby-grid">
+      <div class="card">
+        <div id="qr"></div>
+        <div id="roomCode" class="code">----</div>
+        <button id="startBtn" class="btn primary" style="width:100%;margin-top:14px;padding:14px">Почати будівництво</button>
+      </div>
+      <div id="lobbyTeams" class="teams-grid" style="max-width:none"></div>
+    </div>
+  </section>
+
+  <section id="play" class="screen">
+    <div class="stage-head">
+      <h1 id="phaseTitle">БУДУЙМО!</h1>
+      <div class="timer" id="timer">1:00</div>
+      <div style="display:flex;gap:8px">
+        <button id="toVoteBtn" class="btn pink">Завершити збірку</button>
+        <button id="finishBtn" class="btn primary" style="display:none">Оголосити переможця</button>
+      </div>
+    </div>
+    <div id="board" class="teams-grid"></div>
+  </section>
+
+  <section id="finished" class="screen" style="justify-content:center">
+    <div class="card winner-box">
+      <h1>🏆 Переможець</h1>
+      <h2 id="winnerName" style="color:#ffd75a;margin:8px 0"></h2>
+      <div id="winnerSvg"></div>
+      <button id="resetBtn" class="btn ghost" style="margin-top:12px">Нова гра</button>
+    </div>
+  </section>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io(), $ = id => document.getElementById(id);
+    let password = '', authed = false, pending = false, state = null;
+    const show = id => { document.querySelectorAll('.screen').forEach(s => s.classList.remove('active')); $(id).classList.add('active'); };
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    const fmt = s => `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+
+    function auth() { if (password) socket.emit('host:auth', password); }
+    socket.on('connect', auth);
+    if (window.parent !== window) window.addEventListener('message', e => { if (e.data?.type === 'builder:auth') { password = e.data.password || ''; auth(); } });
+    else { password = prompt('Пароль ведучого:') || ''; auth(); }
+    socket.on('host:authSuccess', () => { authed = true; if (pending) { pending = false; createRoom(); } });
+    socket.on('host:authError', e => alert(e.message || 'Помилка авторизації'));
+    socket.on('builder:error', e => alert(e.message || 'Помилка'));
+
+    function hostMsg(t) {
+      if (window.parent !== window) window.parent.postMessage(t, '*');
+      else if (t === 'tunnel:back') location.href = '/';
+      else if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+      else document.exitFullscreen?.().catch(() => {});
+    }
+    $('backBtn').onclick = () => hostMsg('tunnel:back');
+    $('fsBtn').onclick = () => hostMsg('tunnel:fullscreen');
+
+    function createRoom() {
+      socket.emit('builder:createRoom', {
+        theme: $('themeSelect').value, teamCount: Number($('teamCount').value),
+        duration: Number($('durSelect').value), voteMode: $('voteMode').value
+      });
+    }
+    $('createBtn').onclick = () => { if (authed) createRoom(); else { pending = true; auth(); } };
+    $('startBtn').onclick = () => socket.emit('builder:start');
+    $('toVoteBtn').onclick = () => socket.emit('builder:toVoting');
+    $('finishBtn').onclick = () => socket.emit('builder:finish', {});
+    $('resetBtn').onclick = () => socket.emit('builder:reset');
+
+    function renderSvg(theme, cfg) {
+      if (theme === 'tree') {
+        const w = cfg.shape === 'wide' ? 1.18 : cfg.shape === 'slim' ? 0.8 : 1;
+        const f = cfg.foliageColor || '#1d7a46';
+        const orn = { red_gold:['#ef4444','#ffd75a'], blue_silver:['#60a5fa','#e2e8f0'], pink_white:['#f472b6','#fff'], mix:['#ff007f','#39ff14','#ffd75a','#00f3ff'] }[cfg.ornaments] || ['#ef4444','#ffd75a'];
+        const gar = cfg.garland === 'warm' ? `<path d="M${100-45*w},95 Q100,115 ${100+45*w},95 M${100-65*w},145 Q100,168 ${100+65*w},145" fill="none" stroke="#ffe066" stroke-width="4" stroke-dasharray="2 10" stroke-linecap="round"/>`
+          : cfg.garland === 'neon' ? `<path d="M${100-45*w},95 Q100,115 ${100+45*w},95 M${100-65*w},145 Q100,168 ${100+65*w},145" fill="none" stroke="#00f3ff" stroke-width="4"/>`
+          : cfg.garland === 'spiral' ? `<path d="M${100-25*w},70 L${100+40*w},105 L${100-55*w},135 L${100+65*w},170" fill="none" stroke="#ffd75a" stroke-width="4"/>` : '';
+        const top = cfg.topper === 'heart' ? `<text x="100" y="34" text-anchor="middle" font-size="28">💖</text>`
+          : cfg.topper === 'crown' ? `<text x="100" y="34" text-anchor="middle" font-size="28">👑</text>`
+          : cfg.topper === 'bow' ? `<text x="100" y="34" text-anchor="middle" font-size="28">🎀</text>`
+          : `<text x="100" y="34" text-anchor="middle" font-size="30">⭐</text>`;
+        const gifts = cfg.gifts === 'snowman' ? `<circle cx="52" cy="195" r="14" fill="#fff"/><circle cx="52" cy="176" r="10" fill="#fff"/><rect x="128" y="182" width="28" height="24" rx="4" fill="#ef4444"/>`
+          : cfg.gifts === 'pastel' ? `<rect x="44" y="184" width="28" height="22" rx="4" fill="#f9a8d4"/><rect x="126" y="180" width="32" height="26" rx="4" fill="#93c5fd"/>`
+          : cfg.gifts === 'festive' ? `<rect x="34" y="182" width="26" height="24" rx="3" fill="#ef4444"/><rect x="64" y="188" width="20" height="18" rx="3" fill="#ffd75a"/><rect x="118" y="180" width="30" height="26" rx="3" fill="#39ff14"/><rect x="150" y="186" width="22" height="20" rx="3" fill="#ff007f"/>`
+          : `<rect x="45" y="184" width="28" height="22" rx="4" fill="#ef4444"/><rect x="128" y="184" width="28" height="22" rx="4" fill="#ffd75a"/>`;
+        const extra = cfg.theme === 'tiered' || cfg.shape === 'tiered' ? `<polygon points="100,102 ${100-72*w},175 ${100+72*w},175" fill="${f}"/>` : '';
+        return `<svg viewBox="0 0 200 220"><rect x="88" y="170" width="24" height="36" fill="#6d4c41"/><polygon points="100,32 ${100-44*w},92 ${100+44*w},92" fill="${f}"/><polygon points="100,66 ${100-64*w},136 ${100+64*w},136" fill="${f}"/><polygon points="100,106 ${100-78*w},178 ${100+78*w},178" fill="${f}"/>${extra}${gar}<circle cx="88" cy="84" r="6" fill="${orn[0]}"/><circle cx="114" cy="108" r="6" fill="${orn[1%orn.length]}"/><circle cx="76" cy="132" r="6" fill="${orn[2%orn.length]}"/><circle cx="122" cy="150" r="6" fill="${orn[3%orn.length]}"/><circle cx="96" cy="160" r="6" fill="${orn[0]}"/>${top}${gifts}</svg>`;
+      }
+      const wc = cfg.wallColor || '#f4e6d0', rc = cfg.roofColor || '#9b1c31';
+      const tex = cfg.walls === 'brick' ? `<path d="M40,126 H160 M40,146 H160 M40,166 H160" stroke="#0002" stroke-width="2"/>`
+        : cfg.walls === 'wood' ? `<path d="M40,118 H160 M40,132 H160 M40,146 H160 M40,160 H160 M40,174 H160" stroke="#0002" stroke-width="2"/>`
+        : cfg.walls === 'stone' ? `<path d="M55,120 H85 M115,135 H148 M48,158 H90" stroke="#0003" stroke-width="4" stroke-linecap="round"/>` : '';
+      const roof = cfg.roof === 'modern' ? `<rect x="28" y="88" width="144" height="22" rx="4" fill="${rc}"/>`
+        : cfg.roof === 'hip' ? `<polygon points="56,52 144,52 174,108 26,108" fill="${rc}"/>`
+        : cfg.roof === 'mansard' ? `<polygon points="44,62 156,62 172,108 28,108" fill="${rc}"/><rect x="86" y="72" width="28" height="24" fill="#fff7d6" stroke="#334155" stroke-width="3"/>`
+        : `<polygon points="100,38 24,108 176,108" fill="${rc}"/>`;
+      const door = cfg.door === 'arch' ? `<path d="M84,196 V154 A16,16 0 0,1 116,154 V196 Z" fill="#5d4037"/>`
+        : cfg.door === 'double' ? `<rect x="80" y="144" width="40" height="52" fill="#5d4037"/><line x1="100" y1="144" x2="100" y2="196" stroke="#ffd75a" stroke-width="2"/>`
+        : cfg.door === 'wreath' ? `<rect x="84" y="144" width="32" height="52" fill="#5d4037"/><circle cx="100" cy="162" r="8" fill="none" stroke="#22c55e" stroke-width="4"/>`
+        : `<rect x="84" y="144" width="32" height="52" rx="3" fill="#334155"/><circle cx="108" cy="172" r="3" fill="#ffd75a"/>`;
+      const wins = cfg.windows === 'panoramic' ? `<rect x="46" y="124" width="30" height="44" fill="#bae6fd" stroke="#fff" stroke-width="3"/><rect x="124" y="124" width="30" height="44" fill="#bae6fd" stroke="#fff" stroke-width="3"/>`
+        : cfg.windows === 'flowers' ? `<rect x="48" y="124" width="26" height="28" fill="#bae6fd" stroke="#fff" stroke-width="3"/><rect x="45" y="152" width="32" height="7" fill="#ec4899"/><rect x="126" y="124" width="26" height="28" fill="#bae6fd" stroke="#fff" stroke-width="3"/><rect x="123" y="152" width="32" height="7" fill="#ec4899"/>`
+        : cfg.windows === 'lights' ? `<rect x="48" y="124" width="26" height="28" fill="#fef08a" stroke="#fff" stroke-width="3"/><rect x="126" y="124" width="26" height="28" fill="#fef08a" stroke="#fff" stroke-width="3"/><path d="M36,110 Q100,126 164,110" fill="none" stroke="#ffd75a" stroke-width="3" stroke-dasharray="2 8"/>`
+        : `<rect x="48" y="124" width="26" height="28" fill="#bae6fd" stroke="#fff" stroke-width="3"/><rect x="126" y="124" width="26" height="28" fill="#bae6fd" stroke="#fff" stroke-width="3"/>`;
+      return `<svg viewBox="0 0 200 220"><rect x="20" y="196" width="160" height="10" rx="5" fill="#22c55e"/><rect x="40" y="106" width="120" height="90" fill="${wc}"/>${tex}${roof}${wins}${door}</svg>`;
+    }
+
+    socket.on('builder:roomCreated', s => {
+      $('roomCode').textContent = s.code;
+      $('qr').innerHTML = '';
+      new QRCode($('qr'), { text: `${location.origin}/builder-player.html?code=${s.code}`, width: 190, height: 190 });
+      sync(s);
+    });
+    socket.on('builder:state', sync);
+    socket.on('builder:started', sync);
+    socket.on('builder:timer', ({ timeLeft }) => { $('timer').textContent = fmt(timeLeft); });
+    socket.on('builder:teamUpdated', ({ teamId, config }) => {
+      const box = document.getElementById(`svg-${teamId}`);
+      if (box && state) {
+        box.innerHTML = renderSvg(state.theme, config);
+        box.parentElement.classList.add('pulse');
+        setTimeout(() => box.parentElement.classList.remove('pulse'), 180);
+      }
+    });
+    socket.on('builder:finished', ({ winnerTeamId, state: s }) => {
+      state = s;
+      const win = s.teams.find(t => t.id === winnerTeamId) || s.teams[0];
+      $('winnerName').textContent = win ? `${win.name} (Голосів: ${win.votes})` : '';
+      $('winnerSvg').innerHTML = win ? renderSvg(s.theme, win.config) : '';
+      show('finished');
+    });
+
+    function sync(s) {
+      state = s;
+      $('timer').textContent = fmt(s.timeLeft);
+      if (s.state === 'lobby') {
+        $('lobbyTeams').innerHTML = s.teams.map(t => `
+          <div class="team-card" style="border-color:${t.color}">
+            <h3 style="color:${t.color}">${esc(t.name)} (${t.memberCount})</h3>
+            <div style="margin-top:8px;font-size:.9rem;opacity:.85">${t.members.map(m => esc(m.name)).join(', ') || 'Очікуємо гравців…'}</div>
+          </div>`).join('');
+        show('lobby');
+      } else if (s.state === 'building' || s.state === 'voting' || s.state === 'host_pick') {
+        const voting = s.state !== 'building';
+        $('phaseTitle').textContent = s.state === 'building' ? 'БУДУЙМО!' : s.state === 'voting' ? 'ГОЛОСУЄ ЗАЛ!' : 'ОБЕРІТЬ ПЕРЕМОЖЦЯ!';
+        $('toVoteBtn').style.display = s.state === 'building' ? 'inline-block' : 'none';
+        $('finishBtn').style.display = s.state === 'voting' ? 'inline-block' : 'none';
+        $('board').innerHTML = s.teams.map(t => `
+          <div class="team-card" style="border-color:${t.color}">
+            <h3 style="color:${t.color}">${esc(t.name)}</h3>
+            <div id="svg-${t.id}">${renderSvg(s.theme, t.config)}</div>
+            <div style="font-weight:800;margin-top:6px">${voting && s.state === 'voting' ? `Голосів: ${t.votes}` : `Учасників: ${t.memberCount}`}</div>
+            ${s.state === 'host_pick' ? `<button class="btn primary" style="margin-top:10px;width:100%" data-win="${t.id}">🏆 Переможець</button>` : ''}
+          </div>`).join('');
+        document.querySelectorAll('[data-win]').forEach(b => b.onclick = () => socket.emit('builder:finish', { winnerTeamId: b.dataset.win }));
+        show('play');
+      }
+    }
+  </script>
+</body>
+</html>

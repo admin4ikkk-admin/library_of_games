@@ -8,6 +8,10 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
 
+require('./games/camera')(io);
+require('./games/builder')(io);
+require('./games/snowball')(io);
+
 const HOST_PASSWORD = process.env.HOST_PASSWORD || 'Nakonechnyi2026!';
 const DATA_DIR = path.join(__dirname, 'data');
 const SONGS_DIR = path.join(__dirname, 'public', 'songs');
