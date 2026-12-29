@@ -337,12 +337,6 @@
       filter: drop-shadow(0 2px 4px rgba(0,0,0,.65));
       z-index: 3;
     }
-    .lane-fill::after {
-      content: ""; position: absolute; inset: 0;
-      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.35), transparent);
-      transform: translateX(-100%); animation: speedShine 1.4s linear infinite;
-    }
-    @keyframes speedShine { 100% { transform: translateX(100%); } }
     .lane-pct { width: 52px; text-align: right; font-weight: 800; color: #00f3ff; }
 
     /* П'єдестал */
@@ -528,7 +522,7 @@
 
       <div id="openLaserTunnelCard" class="game-card">
         <div class="game-card-icon">🎵</div>
-        <span class="game-badge badge-ready">Готово</span>
+        <span class="game-badge" style="background:#ffb000;color:#1b1200;">У розробці</span>
         <div class="game-card-title">Лазерний тунель</div>
       </div>
 
@@ -819,7 +813,7 @@
       showScreen('welcomeScreen');
     };
     document.getElementById('openLaserTunnelCard').onclick = () => {
-      openTunnel();
+      document.getElementById('libraryNotice').textContent = '🎵 Лазерний тунель зараз у розробці. Нова версія буде доступна пізніше.';
     };
     document.getElementById('openShakeCard').onclick = () => {
       openShake();

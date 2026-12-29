@@ -371,6 +371,7 @@
       <div class="stat-pill">Час: <span id="timeVal">0:00</span></div>
       <div class="stat-pill">Чистий політ: <span id="accuracyVal">100%</span></div>
       <div class="stat-pill">Бали: <span id="scoreVal">0</span></div>
+      <div class="stat-pill" id="modePill">Режим: <span id="modeVal">Готуйся</span></div>
     </div>
 
     <div class="topbar-right">
@@ -530,6 +531,7 @@
     const timeVal = document.getElementById('timeVal');
     const accuracyVal = document.getElementById('accuracyVal');
     const scoreVal = document.getElementById('scoreVal');
+    const modeVal = document.getElementById('modeVal');
     const karaokeMeta = document.getElementById('karaokeMeta');
     const karaokeActive = document.getElementById('karaokeActive');
     const karaokeNext = document.getElementById('karaokeNext');
@@ -565,6 +567,36 @@
     let totalFrames = 0;
     let cleanFrames = 0;
     let score = 0;
+    let vocalMode = true;
+
+    function getVocalState(nowSec) {
+      if (!currentSong || !Array.isArray(currentSong.lyrics) || currentSong.lyrics.length === 0) {
+        return { vocal: true, nextIn: 0 };
+      }
+      const lines = currentSong.lyrics;
+      const firstTime = Number(lines[0].time) || 0;
+      const activeIndex = lines.reduce((idx, line, i) =>
+        nowSec >= Number(line.time) ? i : idx, -1);
+      const nextLine = activeIndex >= 0 ? lines[activeIndex + 1] : lines[0];
+      const gapStart = activeIndex >= 0 ? Number(lines[activeIndex].time) : 0;
+      const gapEnd = nextLine ? Number(nextLine.time) : (getSongTotalDuration() || nowSec);
+
+      if (nowSec < firstTime) {
+        return { vocal: false, nextIn: Math.max(0, firstTime - nowSec) };
+      }
+
+      const previousLineTime = activeIndex >= 0 ? Number(lines[activeIndex].time) : 0;
+      const presumedLineEnded = activeIndex >= 0 && nowSec - previousLineTime > 2.5;
+      if (nextLine && presumedLineEnded && gapEnd - nowSec > 4.5) {
+        return { vocal: false, nextIn: Math.max(0, gapEnd - nowSec) };
+      }
+
+      if (activeIndex >= 0 && !nextLine && nowSec - gapStart > 5) {
+        return { vocal: false, nextIn: 0 };
+      }
+
+      return { vocal: true, nextIn: 0 };
+    }
 
     function formatTime(sec) {
       const s = Math.max(0, Math.floor(sec));
@@ -772,6 +804,18 @@
         } else {
           break;
         }
+      }
+
+      const vocalState = getVocalState(nowSec);
+      vocalMode = vocalState.vocal;
+      modeVal.textContent = vocalMode ? 'Співай!' : 'Мелодія';
+
+      if (!vocalMode) {
+        karaokeActive.textContent = vocalState.nextIn > 0
+          ? `Мелодія • куплет через ${Math.ceil(vocalState.nextIn)}с`
+          : 'Мелодія • танцюй і готуйся';
+        karaokeNext.textContent = lines[activeIdx + 1]?.text || 'Наступний куплет';
+        return;
       }
 
       if (activeIdx === -1) {
@@ -1133,17 +1177,28 @@
 
         const ballX = Math.min(260, canvas.width * 0.24);
         const ballRadius = Math.max(14, Math.min(22, (canvas.height / LEVELS) * 0.24));
+        const vocalState = getVocalState(curSec);
+        vocalMode = vocalState.vocal;
+        modeVal.textContent = vocalMode ? 'Співай!' : 'Мелодія';
+        if (!vocalMode) {
+          ballLevel += (0.5 - ballLevel) * Math.min(1, dt * 5);
+        }
         const ballY = canvas.height - ballRadius - ballLevel * (canvas.height - ballRadius * 2);
 
         const bounds = getTunnelBoundsAtX(ballX);
-        isColliding = (ballY - ballRadius < bounds.topY) || (ballY + ballRadius > bounds.bottomY);
+        isColliding = vocalMode && ((ballY - ballRadius < bounds.topY) || (ballY + ballRadius > bounds.bottomY));
 
-        totalFrames += 1;
-        if (!isColliding) {
-          cleanFrames += 1;
-          score += Math.round(100 * dt);
+        if (vocalMode) {
+          totalFrames += 1;
+          if (!isColliding) {
+            cleanFrames += 1;
+            score += Math.round(100 * dt);
+          } else {
+            shakeTime = 0.14;
+          }
         } else {
-          shakeTime = 0.14;
+          cleanFrames += 0;
+          score += Math.round(35 * dt);
         }
         if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
 
