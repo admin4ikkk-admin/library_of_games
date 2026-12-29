@@ -520,15 +520,15 @@
         <div class="game-card-title">Гучні Перегони</div>
       </div>
 
-      <div id="openLaserTunnelCard" class="game-card">
+      <div id="openLaserTunnelCard" class="game-card disabled">
         <div class="game-card-icon">🎵</div>
-        <span class="game-badge" style="background:#ffb000;color:#1b1200;">У розробці</span>
+        <span class="game-badge badge-soon">У розробці</span>
         <div class="game-card-title">Лазерний тунель</div>
       </div>
 
-      <div id="openShakeCard" class="game-card">
+      <div id="openShakeCard" class="game-card disabled">
         <div class="game-card-icon">⚡</div>
-        <span class="game-badge badge-ready">Готово</span>
+        <span class="game-badge badge-soon">У розробці</span>
         <div class="game-card-title">Копілка щастя</div>
       </div>
     </div>
@@ -816,7 +816,7 @@
       document.getElementById('libraryNotice').textContent = '🎵 Лазерний тунель зараз у розробці. Нова версія буде доступна пізніше.';
     };
     document.getElementById('openShakeCard').onclick = () => {
-      openShake();
+      document.getElementById('libraryNotice').textContent = '⚡ Копілка щастя зараз у розробці. Нова версія буде доступна пізніше.';
     };
     document.getElementById('backToLibraryBtn').onclick = () => {
       showScreen('libraryMenuScreen');
