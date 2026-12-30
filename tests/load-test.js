@@ -7,13 +7,14 @@ const scenario = process.argv[2] || 'all';
 const existingRoomCode = process.env.LOAD_TEST_ROOM_CODE;
 const raceMode = process.env.LOAD_TEST_RACE_MODE || 'solo';
 const simulatedRunSeconds = Number(process.env.LOAD_TEST_SECONDS || 50);
+const staggerMs = Number(process.env.LOAD_TEST_STAGGER_MS ?? 40);
 
 function connect(options = {}) {
   return io(url, {
-    transports: ['polling', 'websocket'],
+    transports: ['websocket'],
     reconnection: false,
     forceNew: true,
-    timeout: 10000,
+    timeout: 15000,
     ...options
   });
 }
@@ -63,8 +64,8 @@ async function createRaceHost(mode) {
 
 async function joinRaceBots(roomCode, mode) {
   const bots = [];
-  let joined = 0;
-  let errors = 0;
+  const joinedSet = new Set();
+  const failedSet = new Set();
 
   for (let i = 0; i < botCount; i++) {
     const bot = connect();
@@ -72,14 +73,16 @@ async function joinRaceBots(roomCode, mode) {
     const name = `Bot ${i + 1}`;
 
     bot.on('connect_error', error => {
-      errors++;
-      if (errors <= 3) console.error(`Bot ${i + 1} connection error:`, error.message);
+      failedSet.add(i);
+      if (failedSet.size <= 3) console.error(`Bot ${i + 1} connection error:`, error.message);
     });
     bot.on('player:error', ({ message }) => {
-      errors++;
-      if (errors <= 3) console.error(`Bot ${i + 1} join error:`, message);
+      failedSet.add(i);
+      if (failedSet.size <= 3) console.error(`Bot ${i + 1} join error:`, message);
     });
-    bot.on('player:joined', () => { joined++; });
+    bot.on('player:joined', () => {
+      joinedSet.add(i);
+    });
 
     const playerToken = `load-${i + 1}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
     bot.once('connect', () => {
@@ -93,11 +96,15 @@ async function joinRaceBots(roomCode, mode) {
         bot.emit('player:joinRoom', { roomCode, name, playerToken });
       }
     });
+
+    if (staggerMs > 0) await delay(staggerMs);
   }
 
-  await waitUntil(() => joined >= botCount || errors >= botCount, 30000);
+  await waitUntil(() => joinedSet.size + failedSet.size >= botCount, 30000);
+  const joined = joinedSet.size;
+  const errors = failedSet.size;
   if (joined < botCount) {
-    throw new Error(`Приєдналось ${joined}/${botCount} ботів; помилок/відмов: ${errors}. Перевірте код кімнати, режим і доступність Render.`);
+    throw new Error(`Приєдналось ${joined}/${botCount} ботів; помилок/відмов: ${errors}.`);
   }
   return { bots, joined, errors };
 }
