@@ -114,22 +114,22 @@
       50% { box-shadow: 0 0 38px rgba(0, 243, 255, 0.95); }
     }
 
-    /* Меню вибору ігор бібліотеки */
+    /* Меню вибору ігор бібліотеки — горизонтальна сітка 4×2 */
     .library-grid {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 24px;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: clamp(14px, 1.8vw, 22px);
       width: 100%;
-      max-width: 1140px;
-      margin-top: 26px;
+      max-width: 1180px;
+      margin-top: clamp(16px, 2.4vh, 28px);
     }
     .game-card {
-      width: 260px;
+      width: 100%;
+      min-height: clamp(175px, 24vh, 225px);
       background: rgba(8, 18, 42, 0.82);
       border: 1px solid rgba(0, 243, 255, 0.45);
       border-radius: 22px;
-      padding: 30px 20px;
+      padding: clamp(18px, 2.4vh, 28px) 16px;
       text-align: center;
       cursor: pointer;
       backdrop-filter: blur(12px);
@@ -138,7 +138,7 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 12px;
+      gap: clamp(8px, 1.2vh, 12px);
       box-shadow: 0 0 24px rgba(0, 243, 255, 0.16);
     }
     .game-card:hover {
@@ -156,14 +156,28 @@
       border-color: rgba(255, 209, 102, 0.5);
       box-shadow: 0 0 20px rgba(255, 209, 102, 0.18);
     }
-    .game-card-icon { font-size: 3.4rem; filter: drop-shadow(0 0 12px rgba(0, 243, 255, 0.5)); }
-    .game-card-title { font-size: 1.35rem; font-weight: 900; letter-spacing: 0.5px; line-height: 1.25; }
+    .game-card-icon {
+      font-size: clamp(2.4rem, 4.2vw, 3.3rem);
+      line-height: 1.1;
+      filter: drop-shadow(0 0 12px rgba(0, 243, 255, 0.5));
+    }
+    .game-card-title {
+      font-size: clamp(1.05rem, 1.55vw, 1.3rem);
+      font-weight: 900;
+      letter-spacing: 0.4px;
+      line-height: 1.25;
+    }
     .game-badge {
       font-size: 0.75rem; font-weight: 800; letter-spacing: 1px; text-transform: uppercase;
       padding: 4px 12px; border-radius: 999px;
     }
     .badge-ready { background: rgba(57, 255, 20, 0.16); color: #39ff14; border: 1px solid rgba(57, 255, 20, 0.45); }
     .badge-soon { background: rgba(255, 209, 102, 0.14); color: #ffd166; border: 1px solid rgba(255, 209, 102, 0.4); }
+
+    @media (max-width: 900px) {
+      .library-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      #libraryMenuScreen { overflow-y: auto; justify-content: flex-start; padding-top: 64px; }
+    }
 
     .auth-input {
       width: 100%; padding: 14px 16px; margin: 12px 0; border-radius: 12px;
@@ -1258,5 +1272,6 @@
     };
     socket.on('race:resetToLobby', () => showScreen('lobbyScreen'));
   </script>
+  <script src="/library-games.js"></script>
 </body>
 </html>

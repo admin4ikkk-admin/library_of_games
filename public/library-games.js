@@ -1,13 +1,16 @@
 (function () {
+  if (window.__libraryGamesInit) return;
+  window.__libraryGamesInit = true;
+
   const grid = document.querySelector('.library-grid');
   if (!grid) return;
 
   const games = [
-    { id: 'openAuctionCard', icon: '💰', title: 'Грошовий аукціон / Блеф', url: '/auction.html', game: 'auction', status: 'ready' },
-    { id: 'openPixelCard', icon: '🌈', title: 'Піксельна стіна', url: '/pixel.html', game: 'pixel', status: 'ready' },
-    { id: 'openCameraCard', icon: '📸', title: 'Камера правди', url: '/camera.html', game: 'camera', status: 'soon' },
-    { id: 'openTreeCard', icon: '🎄', title: 'Ялинка з фото', url: '/tree.html', game: 'tree', status: 'ready' },
-    { id: 'openSnowballCard', icon: '⛄', title: 'Сніжний бій', url: '/snowball.html', game: 'snowball', status: 'soon' }
+    { id: 'openTreeCard', icon: '🎄', title: 'Ялиночка', url: '/tree.html', game: 'tree', status: 'ready' },
+    { id: 'openSnowballCard', icon: '⛄', title: 'Сніжний бій', url: '/snowball.html', game: 'snowball', status: 'ready' },
+    { id: 'openAuctionCard', icon: '💰', title: 'Таємний Аукціон', url: '/auction.html', game: 'auction', status: 'soon' },
+    { id: 'openPixelCard', icon: '🌈', title: 'Піксельна стіна', url: '/pixel.html', game: 'pixel', status: 'soon' },
+    { id: 'openCameraCard', icon: '📸', title: 'Камера правди', url: '/camera.html', game: 'camera', status: 'soon' }
   ];
 
   const authGames = new Set(games.map(g => g.game));
@@ -36,6 +39,22 @@
       frame.src = game.url;
       frame.classList.add('open');
     });
+  });
+
+  // Фіксуємо точний горизонтальний порядок 4×2 (обробники кліків зберігаються)
+  const cardOrder = [
+    'openLoudRaceCard',
+    'openTreeCard',
+    'openSnowballCard',
+    'openLaserTunnelCard',
+    'openShakeCard',
+    'openAuctionCard',
+    'openPixelCard',
+    'openCameraCard'
+  ];
+  cardOrder.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) grid.appendChild(el);
   });
 
   const frame = document.getElementById('tunnelFrame');
