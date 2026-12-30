@@ -7,6 +7,7 @@
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/confetti.browser.min.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    html { background-color: #020024; }
     body {
       min-height: 100vh;
       color: #fff;
@@ -57,7 +58,7 @@
       border-radius: 24px; padding: 26px; backdrop-filter: blur(12px);
     }
 
-    /* Контейнер для тунелю без перезавантаження сторінки */
+    /* Контейнер для тунелю / інших ігор без перезавантаження сторінки */
     .tunnel-overlay-frame {
       position: fixed;
       inset: 0;
@@ -301,28 +302,55 @@
       border: 1px solid rgba(255, 230, 0, 0.5);
     }
     .track {
-      width: 100%; max-width: 1280px; max-height: calc(100vh - 140px); overflow-y: auto;
-      background: rgba(8, 18, 42, 0.82); border: 1px solid rgba(0, 243, 255, 0.35);
-      border-radius: 22px; padding: 18px 24px 18px 18px; position: relative;
-      display: flex;
-      flex-direction: column;
+      width: 100%; max-width: 1280px; max-height: calc(100vh - 140px);
+      overflow-y: auto; overflow-x: hidden;
+      background: rgba(8, 18, 42, 0.84); border: 1px solid rgba(0, 243, 255, 0.35);
+      border-radius: 22px; padding: 24px 28px; position: relative;
+      display: flex; flex-direction: column;
     }
     #lanesContainer {
       display: flex;
       flex-direction: column;
+      gap: 14px;
     }
-    .finish-line {
-      position: absolute; top: 12px; bottom: 12px; right: 54px; width: 10px;
-      background: repeating-linear-gradient(0deg, #fff 0px, #fff 12px, #020024 12px, #020024 24px);
-      opacity: 0.75; border-radius: 4px; z-index: 1;
+    .lane {
+      display: flex; align-items: center; gap: 18px;
+      position: relative; z-index: 2;
     }
-    .lane { display: flex; align-items: center; gap: 12px; margin: 10px 0; position: relative; z-index: 2; }
-    .lane-name { width: 185px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .lane-road { flex: 1; height: 34px; background: rgba(255,255,255,0.07); border-radius: 999px; overflow: visible; margin-right: 40px; }
+    .lane-name {
+      display: flex; align-items: center; gap: 10px;
+      width: 235px; flex-shrink: 0;
+      font-weight: 900; font-size: 1.3rem;
+      text-shadow: 0 0 10px rgba(0, 243, 255, 0.35);
+    }
+    .lane-name-icon { font-size: 1.5rem; flex-shrink: 0; }
+    .lane-name-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .lane-road {
+      flex: 1; height: 34px;
+      background: rgba(255,255,255,0.08);
+      border-radius: 999px;
+      overflow: visible;
+      position: relative;
+      margin-right: 18px;
+    }
+    /* Безшовна фінішна лінія строго на краю дороги — ніколи не налізає на відсоток */
+    .lane-road::after {
+      content: '';
+      position: absolute;
+      right: -5px;
+      top: -7px;
+      bottom: -7px;
+      width: 10px;
+      background: repeating-linear-gradient(0deg, #fff 0px, #fff 10px, #020024 10px, #020024 20px);
+      border-radius: 3px;
+      opacity: 0.9;
+      pointer-events: none;
+      z-index: 1;
+    }
     .lane-fill {
       height: 100%; width: 0%; border-radius: 999px; transition: width 0.16s ease-out;
-      display: flex; align-items: center; justify-content: flex-end; padding-right: 10px; font-size: 1.3rem;
-      position: relative; overflow: visible;
+      display: flex; align-items: center; justify-content: flex-end;
+      position: relative; overflow: visible; z-index: 2;
     }
     .lane-fill .car-marker {
       position: absolute;
@@ -333,11 +361,33 @@
       height: 36px;
       display: grid;
       place-items: center;
-      font-size: 1.55rem;
-      filter: drop-shadow(0 2px 4px rgba(0,0,0,.65));
-      z-index: 3;
+      font-size: 1.65rem;
+      filter: drop-shadow(0 2px 5px rgba(0,0,0,.7));
+      z-index: 4;
     }
-    .lane-pct { width: 52px; text-align: right; font-weight: 800; color: #00f3ff; }
+    .lane-pct {
+      width: 72px; flex-shrink: 0;
+      text-align: right; font-weight: 900; font-size: 1.25rem;
+      color: #00f3ff; text-shadow: 0 0 10px rgba(0, 243, 255, 0.45);
+    }
+
+    /* Масштабування для фіналу / малої кількості доріжок (до 6) */
+    #lanesContainer.lanes-few { gap: 20px; }
+    #lanesContainer.lanes-few .lane-name { width: 280px; font-size: 1.7rem; }
+    #lanesContainer.lanes-few .lane-name-icon { font-size: 1.95rem; }
+    #lanesContainer.lanes-few .lane-road { height: 48px; }
+    #lanesContainer.lanes-few .lane-road::after { top: -10px; bottom: -10px; }
+    #lanesContainer.lanes-few .car-marker { width: 46px; height: 46px; right: -23px; font-size: 2.2rem; }
+    #lanesContainer.lanes-few .lane-pct { width: 82px; font-size: 1.55rem; }
+
+    /* Компактний режим, якщо одночасно > 20 доріжок */
+    #lanesContainer.lanes-many { gap: 10px; }
+    #lanesContainer.lanes-many .lane-name { width: 205px; font-size: 1.05rem; }
+    #lanesContainer.lanes-many .lane-name-icon { font-size: 1.2rem; }
+    #lanesContainer.lanes-many .lane-road { height: 26px; }
+    #lanesContainer.lanes-many .lane-road::after { top: -5px; bottom: -5px; }
+    #lanesContainer.lanes-many .car-marker { width: 30px; height: 30px; right: -15px; font-size: 1.35rem; }
+    #lanesContainer.lanes-many .lane-pct { width: 64px; font-size: 1.05rem; }
 
     /* П'єдестал */
     .victory-rays {
@@ -602,7 +652,6 @@
       <div id="timerBox" class="timer-box">1:00</div>
     </div>
     <div class="track">
-      <div class="finish-line"></div>
       <div id="lanesContainer"></div>
     </div>
   </div>
@@ -743,6 +792,29 @@
       }[char]));
     }
 
+    function renderQrCode(roomCode) {
+      const qrEl = document.getElementById('qrcode');
+      qrEl.innerHTML = '';
+      new QRCode(qrEl, {
+        text: `${window.location.origin}/player.html?code=${encodeURIComponent(roomCode)}`,
+        width: 180,
+        height: 180
+      });
+    }
+
+    function updateRoundBadge(mode, round) {
+      const badge = document.getElementById('roundBadge');
+      if (mode === 'team') {
+        if (round === 1) badge.textContent = 'КОМАНДНИЙ РАУНД 1 • ВІДБІРКОВИЙ';
+        else if (round === 2) badge.textContent = 'КОМАНДНИЙ РАУНД 2 • ПІВФІНАЛ';
+        else badge.textContent = 'КОМАНДНИЙ РАУНД 3 • ФІНАЛ';
+      } else {
+        if (round === 1) badge.textContent = 'РАУНД 1 • ВІДБІРКОВИЙ';
+        else if (round === 2) badge.textContent = 'РАУНД 2 • ПІВФІНАЛ (ТОП-20)';
+        else badge.textContent = 'РАУНД 3 • ФІНАЛ (ТОП-5)';
+      }
+    }
+
     document.getElementById('fullscreenBtn').onclick = () => {
       if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
       else document.exitFullscreen().catch(() => {});
@@ -789,16 +861,22 @@
       showScreen('authScreen');
     });
 
-    socket.on('host:roomRestored', ({ roomCode, mode, teams, state, players }) => {
+    socket.on('host:roomRestored', ({ roomCode, mode, teams, activeTeams, state, round, timeLeft, players }) => {
       currentMode = mode || 'solo';
       currentTeams = teams || [];
+      const racingTeams = Array.isArray(activeTeams) && activeTeams.length > 0 ? activeTeams : currentTeams;
       currentPlayers = players || [];
       document.getElementById('roomCode').textContent = roomCode;
       document.getElementById('lobbyTitle').textContent =
         currentMode === 'team' ? 'КОМАНДНИЙ ТУРНІР' : 'ГУЧНІ ПЕРЕГОНИ';
+      renderQrCode(roomCode);
       renderLobbyPlayers();
+      updateRoundBadge(currentMode, round || 1);
+      if (Number.isFinite(timeLeft)) {
+        document.getElementById('timerBox').textContent = formatTime(timeLeft);
+      }
       if (state === 'racing') {
-        renderLanes(currentMode === 'team' ? currentTeams : currentPlayers);
+        renderLanes(currentMode === 'team' ? racingTeams : currentPlayers);
       }
       showScreen(state === 'racing' ? 'raceScreen' : state === 'countdown' ? 'countdownScreen' : state === 'finished' ? 'finishScreen' : 'lobbyScreen');
     });
@@ -844,7 +922,7 @@
       const namesEl = document.getElementById('teamNamesGrid');
       const prevValues = Array.from(namesEl.querySelectorAll('.team-name-input')).map(i => i.value);
       namesEl.innerHTML = Array.from({ length: selectedTeamCount }, (_, idx) => `
-        <input class="team-name-input" maxlength="20" placeholder="Команда ${idx + 1}" value="${prevValues[idx] || ''}" />
+        <input class="team-name-input" maxlength="20" placeholder="Команда ${idx + 1}" value="${escapeHtml(prevValues[idx] || '')}" />
       `).join('');
     }
 
@@ -889,9 +967,7 @@
       document.getElementById('lobbyTitle').textContent =
         currentMode === 'team' ? 'КОМАНДНИЙ ТУРНІР' : 'ГУЧНІ ПЕРЕГОНИ';
       document.getElementById('roomCode').textContent = roomCode;
-      const qrEl = document.getElementById('qrcode');
-      qrEl.innerHTML = '';
-      new QRCode(qrEl, { text: `${window.location.origin}/player.html?code=${encodeURIComponent(roomCode)}`, width: 180, height: 180 });
+      renderQrCode(roomCode);
       renderLobbyPlayers();
       showScreen('lobbyScreen');
     });
@@ -914,8 +990,8 @@
         grid.innerHTML = currentTeams.map(team => {
           const members = [...currentPlayers].filter(p => p.teamId === team.id).reverse();
           return `
-            <div class="team-lobby-box" style="border-color:${team.color}; box-shadow:0 0 14px ${team.color}28;">
-              <div class="team-lobby-header" style="color:${team.color};">
+            <div class="team-lobby-box" style="border-color:${escapeHtml(team.color)}; box-shadow:0 0 14px ${escapeHtml(team.color)}28;">
+              <div class="team-lobby-header" style="color:${escapeHtml(team.color)};">
                 <span>${team.icon} ${escapeHtml(team.name)}</span>
                 <span>(${members.length})</span>
               </div>
@@ -923,13 +999,13 @@
                 ${members.length === 0
                   ? `<div style="opacity:0.5; font-size:0.85rem; text-align:center; padding:8px 0;">Очікуємо гравців...</div>`
                   : members.map(p => `
-                    <div class="player-chip" style="border-color:${team.color}88; padding:7px 10px;">
+                    <div class="player-chip" style="border-color:${escapeHtml(team.color)}88; padding:7px 10px;">
                       <div style="display:flex; justify-content:space-between; font-size:0.9rem;">
                         <span>${escapeHtml(p.name)}</span>
-                        <span id="lv-${p.id}">0%</span>
+                        <span id="lv-${escapeHtml(p.id)}">0%</span>
                       </div>
                       <div class="mini-bar-wrap" style="height:6px; margin-top:5px;">
-                        <div class="mini-bar" id="lb-${p.id}" style="background:${team.color}"></div>
+                        <div class="mini-bar" id="lb-${escapeHtml(p.id)}" style="background:${escapeHtml(team.color)}"></div>
                       </div>
                     </div>
                   `).join('')}
@@ -941,13 +1017,13 @@
         grid.className = 'players-grid';
         const orderedPlayers = [...currentPlayers].reverse();
         grid.innerHTML = orderedPlayers.map(p => `
-          <div class="player-chip" style="border-color:${p.color}; box-shadow:0 0 12px ${p.color}33">
-            <div style="display:flex; justify-content:space-between;">
-              <span>${p.icon} ${escapeHtml(p.name)}</span>
-              <span id="lv-${p.id}">0%</span>
+          <div class="player-chip" style="border-color:${escapeHtml(p.color)}; box-shadow:0 0 12px ${escapeHtml(p.color)}33">
+            <div style="display:flex; justify-content:space-between; gap:6px;">
+              <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${p.icon} ${escapeHtml(p.name)}</span>
+              <span id="lv-${escapeHtml(p.id)}">0%</span>
             </div>
             <div class="mini-bar-wrap">
-              <div class="mini-bar" id="lb-${p.id}" style="background:${p.color}"></div>
+              <div class="mini-bar" id="lb-${escapeHtml(p.id)}" style="background:${escapeHtml(p.color)}"></div>
             </div>
           </div>
         `).join('');
@@ -955,17 +1031,38 @@
     }
 
     function renderLanes(items) {
-      document.getElementById('lanesContainer').innerHTML = items.map(p => `
-        <div class="lane">
-          <div class="lane-name">${p.icon} ${escapeHtml(p.name)}</div>
-          <div class="lane-road">
-            <div class="lane-fill" id="rf-${p.id}" style="background:linear-gradient(90deg, ${p.color}99, ${p.color}); box-shadow:0 0 14px ${p.color}">
-              <span class="car-marker">${p.icon}</span>
+      const container = document.getElementById('lanesContainer');
+      const count = items.length;
+      container.className = count <= 6 ? 'lanes-few' : count > 20 ? 'lanes-many' : '';
+      container.innerHTML = items.map(p => {
+        const pct = Math.min(100, Math.round(Number(p.progress) || 0));
+        return `
+          <div class="lane">
+            <div class="lane-name">
+              <span class="lane-name-icon">${p.icon}</span>
+              <span class="lane-name-text">${escapeHtml(p.name)}</span>
             </div>
+            <div class="lane-road">
+              <div class="lane-fill" id="rf-${escapeHtml(p.id)}" style="width:${Math.min(100, Number(p.progress) || 0)}%; background:linear-gradient(90deg, ${escapeHtml(p.color)}99, ${escapeHtml(p.color)}); box-shadow:0 0 14px ${escapeHtml(p.color)}">
+                <span class="car-marker">${p.icon}</span>
+              </div>
+            </div>
+            <div class="lane-pct" id="rp-${escapeHtml(p.id)}">${pct}%</div>
           </div>
-          <div class="lane-pct" id="rp-${p.id}">0%</div>
-        </div>
-      `).join('');
+        `;
+      }).join('');
+    }
+
+    function applyRankingUpdate(ranking) {
+      if (!Array.isArray(ranking)) return;
+      ranking.forEach((item, index) => {
+        const fill = document.getElementById(`rf-${item.id}`);
+        const pct = document.getElementById(`rp-${item.id}`);
+        if (fill) fill.style.width = `${Math.min(100, item.progress)}%`;
+        if (pct) pct.textContent = `${Math.round(item.progress)}%`;
+        const row = fill?.closest('.lane');
+        if (row) row.style.order = index;
+      });
     }
 
     socket.on('host:playersUpdated', (players) => {
@@ -1004,16 +1101,7 @@
       }
 
       document.getElementById('timerBox').textContent = formatTime(duration);
-      const badge = document.getElementById('roundBadge');
-      if (currentMode === 'team') {
-        if (round === 1) badge.textContent = 'КОМАНДНИЙ РАУНД 1 • ВІДБІРКОВИЙ';
-        else if (round === 2) badge.textContent = 'КОМАНДНИЙ РАУНД 2 • ПІВФІНАЛ';
-        else badge.textContent = 'КОМАНДНИЙ РАУНД 3 • ФІНАЛ';
-      } else {
-        if (round === 1) badge.textContent = 'РАУНД 1 • ВІДБІРКОВИЙ';
-        else if (round === 2) badge.textContent = 'РАУНД 2 • ПІВФІНАЛ (ТОП-20)';
-        else badge.textContent = 'РАУНД 3 • ФІНАЛ (ТОП-5)';
-      }
+      updateRoundBadge(currentMode, round);
       showScreen('raceScreen');
     });
 
@@ -1021,31 +1109,8 @@
       document.getElementById('timerBox').textContent = formatTime(timeLeft);
     });
 
-    socket.on('host:raceUpdate', ({ id, progress, ranking }) => {
-      const fill = document.getElementById(`rf-${id}`);
-      const pct = document.getElementById(`rp-${id}`);
-      if (fill) fill.style.width = `${Math.min(100, progress)}%`;
-      if (pct) pct.textContent = `${Math.round(progress)}%`;
-
-      if (ranking) {
-        ranking.forEach((p, index) => {
-          const row = document.getElementById(`rf-${p.id}`)?.closest('.lane');
-          if (row) row.style.order = index;
-        });
-      }
-    });
-
-    socket.on('host:teamRaceUpdate', ({ ranking }) => {
-      if (!ranking) return;
-      ranking.forEach((t, index) => {
-        const fill = document.getElementById(`rf-${t.id}`);
-        const pct = document.getElementById(`rp-${t.id}`);
-        if (fill) fill.style.width = `${Math.min(100, t.progress)}%`;
-        if (pct) pct.textContent = `${Math.round(t.progress)}%`;
-        const row = fill?.closest('.lane');
-        if (row) row.style.order = index;
-      });
-    });
+    socket.on('host:soloRaceUpdate', ({ ranking }) => applyRankingUpdate(ranking));
+    socket.on('host:teamRaceUpdate', ({ ranking }) => applyRankingUpdate(ranking));
 
     const leaderboardModal = document.getElementById('leaderboardModal');
     document.getElementById('openLeaderboardBtn').onclick = () => {
@@ -1139,10 +1204,10 @@
       if (isTeam && Array.isArray(teamMvps) && teamMvps.length > 0) {
         mvpSection.style.display = 'block';
         mvpList.innerHTML = teamMvps.map(m => `
-          <div class="mvp-row" style="border-color:${m.teamColor}55;">
+          <div class="mvp-row" style="border-color:${escapeHtml(m.teamColor)}55;">
             <div>
-              <div class="mvp-team" style="color:${m.teamColor};">${m.teamIcon} ${m.teamName}</div>
-              <div class="mvp-player">Найкращий: ${m.mvpName}</div>
+              <div class="mvp-team" style="color:${escapeHtml(m.teamColor)};">${m.teamIcon} ${escapeHtml(m.teamName)}</div>
+              <div class="mvp-player">Найкращий: ${escapeHtml(m.mvpName)}</div>
             </div>
             <div class="mvp-pct">вклад ${m.contributionPct}%</div>
           </div>

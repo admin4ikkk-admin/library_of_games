@@ -2,24 +2,50 @@
 <html lang="uk">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#03052b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Гучна Гонка — Гравець</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    html {
+      background-color: #03052b;
+      height: 100%;
+    }
     body {
       min-height: 100vh;
+      min-height: 100dvh;
+      height: 100dvh;
       color: #fff;
-      background: linear-gradient(-45deg, #020024, #090979, #003566, #001d3d);
-      background-size: 400% 400%;
-      animation: bgFlow 12s ease infinite;
-      height: 100vh;
+      background-color: #03052b;
       overflow: hidden;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 8px;
+      padding:
+        max(10px, env(safe-area-inset-top))
+        max(10px, env(safe-area-inset-right))
+        max(10px, env(safe-area-inset-bottom))
+        max(10px, env(safe-area-inset-left));
       touch-action: manipulation;
+      overscroll-behavior: none;
       -webkit-text-size-adjust: 100%;
+      position: relative;
+    }
+    /* Фіксований градієнт із запасом, щоб на iPhone Safari не з’являлися білі смуги */
+    body::before {
+      content: "";
+      position: fixed;
+      top: -20vh;
+      left: -20vw;
+      right: -20vw;
+      bottom: -20vh;
+      z-index: -1;
+      pointer-events: none;
+      background: linear-gradient(-45deg, #020024, #090979, #003566, #001d3d);
+      background-size: 400% 400%;
+      animation: bgFlow 12s ease infinite;
     }
     @keyframes bgFlow {
       0% { background-position: 0% 50%; }
@@ -28,21 +54,23 @@
     }
     .card {
       width: 100%;
-      max-width: 380px;
-      max-height: calc(100vh - 16px);
-      background: rgba(10, 20, 45, 0.82);
+      max-width: 390px;
+      max-height: calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+      overflow-y: auto;
+      background: rgba(10, 20, 45, 0.84);
       border: 1px solid rgba(0, 243, 255, 0.4);
       box-shadow: 0 0 25px rgba(0, 243, 255, 0.25);
       border-radius: 20px;
-      padding: 16px;
+      padding: 18px 16px;
       text-align: center;
       backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
     }
-    h2 { margin-bottom: 10px; text-shadow: 0 0 10px #00f3ff; }
+    h2 { margin-bottom: 12px; text-shadow: 0 0 10px #00f3ff; }
     input {
       width: 100%;
       padding: 12px 14px;
-      margin-bottom: 8px;
+      margin-bottom: 9px;
       border-radius: 12px;
       border: 1px solid rgba(0, 243, 255, 0.4);
       background: rgba(255,255,255,0.08);
@@ -52,7 +80,7 @@
     }
     button {
       width: 100%;
-      padding: 12px;
+      padding: 13px;
       border: none;
       border-radius: 12px;
       background: #00f3ff;
@@ -61,15 +89,16 @@
       font-size: 1rem;
       cursor: pointer;
       box-shadow: 0 0 15px rgba(0, 243, 255, 0.6);
-      margin-top: 6px;
+      margin-top: 8px;
     }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
     .btn-ghost {
       background: rgba(255,255,255,0.08);
       color: #fff;
       border: 1px solid rgba(255,255,255,0.25);
       box-shadow: none;
     }
-    .error { color: #ff5c8a; margin-top: 10px; font-size: 0.9rem; }
+    .error { color: #ff5c8a; margin-top: 10px; font-size: 0.9rem; min-height: 18px; }
 
     /* Вибір команди */
     .team-list {
@@ -92,9 +121,9 @@
     .team-badge {
       display: inline-block;
       margin-bottom: 10px;
-      padding: 4px 12px;
+      padding: 5px 14px;
       border-radius: 999px;
-      font-size: 0.85rem;
+      font-size: 0.9rem;
       font-weight: 800;
       border: 1px solid rgba(0, 243, 255, 0.45);
       background: rgba(255, 255, 255, 0.06);
@@ -137,29 +166,39 @@
       color: #00f3ff;
       text-shadow: 0 0 10px rgba(0, 243, 255, 0.7);
     }
-    .hint { opacity: 0.8; font-size: 0.9rem; margin-top: 8px; }
+    .hint { opacity: 0.82; font-size: 0.9rem; margin-top: 8px; }
 
-    .choice-title { margin: 8px 0 5px; font-size: 0.82rem; font-weight: 800; opacity: 0.9; }
-    .choice-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin-bottom: 5px; touch-action: manipulation; }
+    .choice-title { margin: 10px 0 6px; font-size: 0.86rem; font-weight: 800; opacity: 0.92; }
+    .choice-grid {
+      display: grid;
+      gap: 7px;
+      margin-bottom: 6px;
+      touch-action: manipulation;
+    }
+    /* Рівно 2 ряди по 5 машинок */
+    .cars-grid { grid-template-columns: repeat(5, 1fr); }
+    /* Рівно 2 ряди по 6 кольорів */
+    .colors-grid { grid-template-columns: repeat(6, 1fr); gap: 6px; }
     .choice-btn {
       width: 100%;
       min-width: 0;
-      height: 38px;
+      height: 44px;
       padding: 4px;
       margin: 0;
       display: grid;
       place-items: center;
       background: rgba(255,255,255,0.07);
       border: 2px solid rgba(255,255,255,0.18);
+      border-radius: 11px;
       box-shadow: none;
-      font-size: 1.35rem;
+      font-size: 1.45rem;
       touch-action: manipulation;
       user-select: none;
       -webkit-user-select: none;
       -webkit-tap-highlight-color: transparent;
     }
-    .choice-btn.selected { border-color: #00f3ff; box-shadow: 0 0 12px rgba(0,243,255,.45); background: rgba(0,243,255,.12); }
-    .color-btn { height: 30px; font-size: 0; border-radius: 10px; border: 3px solid transparent; }
+    .choice-btn.selected { border-color: #00f3ff; box-shadow: 0 0 12px rgba(0,243,255,.45); background: rgba(0,243,255,.14); }
+    .color-btn { height: 32px; font-size: 0; border-radius: 10px; border: 3px solid transparent; }
     .color-btn.selected { border-color: #fff; box-shadow: 0 0 12px currentColor; }
   </style>
 </head>
@@ -167,13 +206,15 @@
   <!-- Екран входу -->
   <div class="card" id="joinBox">
     <h2>Вхід у гонку</h2>
-    <input id="roomCode" placeholder="Код кімнати (4 цифри)" maxlength="4" inputmode="numeric" />
-    <input id="playerName" placeholder="Твій нік" maxlength="16" />
-    <div class="choice-title">Обери машинку</div>
-    <div id="carChoices" class="choice-grid"></div>
-    <div class="choice-title">Колір плоски</div>
-    <div id="colorChoices" class="choice-grid"></div>
-    <button id="joinBtn" type="button" style="opacity:1;pointer-events:auto">Увійти</button>
+    <input id="roomCode" placeholder="Код кімнати (4 цифри)" maxlength="4" inputmode="numeric" autocomplete="off" />
+    <input id="playerName" placeholder="Твій нік" maxlength="16" autocomplete="off" />
+    <div id="soloOptions">
+      <div class="choice-title">Обери машинку</div>
+      <div id="carChoices" class="choice-grid cars-grid"></div>
+      <div class="choice-title">Колір доріжки</div>
+      <div id="colorChoices" class="choice-grid colors-grid"></div>
+    </div>
+    <button id="joinBtn" type="button">Увійти</button>
     <div id="error" class="error"></div>
   </div>
 
@@ -182,7 +223,7 @@
     <h2>Обери свою команду</h2>
     <p class="hint">Натисни на назву свого столу / команди:</p>
     <div id="teamList" class="team-list"></div>
-    <button id="backToJoinBtn" class="btn-ghost">← Назад</button>
+    <button id="backToJoinBtn" type="button" class="btn-ghost">← Назад</button>
   </div>
 
   <!-- Екран перевірки мікрофона та очікування -->
@@ -190,7 +231,7 @@
     <h2 id="welcomeText">Ти в грі!</h2>
     <div id="teamBadge" class="team-badge" style="display:none;"></div>
     <p id="micStatus" class="hint">Натисни кнопку нижче, щоб увімкнути мікрофон</p>
-    <button id="micBtn">🎤 Увімкнути мікрофон</button>
+    <button id="micBtn" type="button">🎤 Увімкнути мікрофон</button>
 
     <div id="micUI" style="display:none;">
       <div class="mic-circle" id="micCircle">🎤</div>
@@ -209,15 +250,75 @@
     let micInterval = null;
     let savedSession = null;
     let myTeamId = null;
+    let myTeamIcon = null;
+    let detectedRoomMode = null;
+
     let playerToken = localStorage.getItem('race_player_token');
     if (!playerToken) {
       playerToken = `${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
       localStorage.setItem('race_player_token', playerToken);
     }
+
+    function escapeHtml(value) {
+      return String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[char]));
+    }
+
+    const roomCodeInput = document.getElementById('roomCode');
+    const soloOptionsEl = document.getElementById('soloOptions');
+    const joinBtn = document.getElementById('joinBtn');
+
+    function getJoinLabel() {
+      return detectedRoomMode === 'team' ? 'Далі → Обрати команду' : 'Увійти';
+    }
+
+    function resetJoinBtn() {
+      joinBtn.disabled = false;
+      joinBtn.textContent = getJoinLabel();
+    }
+
+    function applyRoomMode(mode) {
+      detectedRoomMode = mode;
+      if (mode === 'team') {
+        soloOptionsEl.style.display = 'none';
+      } else {
+        soloOptionsEl.style.display = 'block';
+      }
+      if (!joinBtn.disabled) joinBtn.textContent = getJoinLabel();
+    }
+
+    function checkCurrentRoomCode() {
+      const code = roomCodeInput.value.trim();
+      if (/^\d{4}$/.test(code)) {
+        socket.emit('player:checkRoom', { roomCode: code });
+      } else {
+        applyRoomMode(null);
+      }
+    }
+
     const urlCode = new URLSearchParams(window.location.search).get('code');
     if (/^\d{4}$/.test(urlCode || '')) {
-      document.getElementById('roomCode').value = urlCode;
+      roomCodeInput.value = urlCode;
+      checkCurrentRoomCode();
     }
+
+    roomCodeInput.addEventListener('input', () => {
+      const digitsOnly = roomCodeInput.value.replace(/\D/g, '').slice(0, 4);
+      if (roomCodeInput.value !== digitsOnly) roomCodeInput.value = digitsOnly;
+      document.getElementById('error').textContent = '';
+      checkCurrentRoomCode();
+    });
+
+    socket.on('player:roomInfo', ({ roomCode, exists, mode }) => {
+      if (roomCode !== roomCodeInput.value.trim()) return;
+      if (exists) {
+        applyRoomMode(mode);
+      } else {
+        applyRoomMode(null);
+      }
+    });
+
     const cars = ['🏎️', '🚗', '🚙', '🛻', '🏍️', '🚕', '🚓', '🚜', '🚚', '🚌'];
     const flagColors = ['#00e5ff', '#ff1493', '#39ff14', '#ffd600', '#7c3cff', '#ff5e00', '#245eff', '#ff1744', '#ffffff', '#00a86b', '#f500ff', '#00bfa5'];
     let selectedCar = localStorage.getItem('race_selected_car') || cars[0];
@@ -245,14 +346,13 @@
     }
     renderChoices();
 
-    const joinBtn = document.getElementById('joinBtn');
     joinBtn.onclick = () => {
       document.getElementById('error').textContent = '';
-      const roomCode = document.getElementById('roomCode').value.trim();
+      const roomCode = roomCodeInput.value.trim();
       const name = document.getElementById('playerName').value.trim();
       if (!/^\d{4}$/.test(roomCode)) {
         document.getElementById('error').textContent = 'Введи 4-значний код кімнати.';
-        document.getElementById('roomCode').focus();
+        roomCodeInput.focus();
         return;
       }
       if (!name) {
@@ -262,28 +362,27 @@
       }
       joinBtn.disabled = true;
       joinBtn.textContent = 'Підключення…';
-      joinBtn.style.pointerEvents = 'auto';
       socket.emit('player:joinRoom', { roomCode, name, car: selectedCar, flagColor: selectedFlagColor, playerToken });
       setTimeout(() => {
-        if (joinBtn.disabled) {
-          joinBtn.disabled = false;
-          joinBtn.textContent = 'Увійти';
-        }
+        if (joinBtn.disabled) resetJoinBtn();
       }, 2500);
     };
 
     socket.on('player:selectTeam', ({ roomCode, name, teams }) => {
+      applyRoomMode('team');
+      resetJoinBtn();
       document.getElementById('joinBox').style.display = 'none';
       document.getElementById('teamBox').style.display = 'block';
       const list = document.getElementById('teamList');
       list.innerHTML = teams.map(t => `
-        <button class="team-pick-btn" data-tid="${t.id}" style="border-color:${t.color}; color:${t.color};">
-          ${t.icon} ${t.name}
+        <button type="button" class="team-pick-btn" data-tid="${escapeHtml(t.id)}" style="border-color:${escapeHtml(t.color)}; color:${escapeHtml(t.color)};">
+          ${t.icon} ${escapeHtml(t.name)}
         </button>
       `).join('');
 
       list.querySelectorAll('.team-pick-btn').forEach(btn => {
         btn.onclick = () => {
+          btn.disabled = true;
           socket.emit('player:joinRoom', {
             roomCode,
             name,
@@ -299,15 +398,20 @@
     document.getElementById('backToJoinBtn').onclick = () => {
       document.getElementById('teamBox').style.display = 'none';
       document.getElementById('joinBox').style.display = 'block';
+      resetJoinBtn();
     };
 
     socket.on('player:joined', ({ roomCode, mode, player }) => {
       myTeamId = player.teamId || null;
+      myTeamIcon = player.teamIcon || null;
+      detectedRoomMode = mode;
       savedSession = { roomCode, name: player.name, teamId: myTeamId, car: player.icon, flagColor: player.flagColor, playerToken };
       document.getElementById('joinBox').style.display = 'none';
       document.getElementById('teamBox').style.display = 'none';
       document.getElementById('waitBox').style.display = 'block';
-      document.getElementById('welcomeText').textContent = `${player.icon} ${player.name}`;
+
+      const displayIcon = mode === 'team' ? (myTeamIcon || '👥') : player.icon;
+      document.getElementById('welcomeText').textContent = `${displayIcon} ${player.name}`;
 
       const badge = document.getElementById('teamBadge');
       if (mode === 'team' && player.teamName) {
@@ -320,29 +424,31 @@
       }
     });
 
-    // Автоматичне повернення при згортанні браузера
+    // Автоматичне повернення при згортанні браузера / перевірка коду з QR
     socket.on('connect', () => {
       if (savedSession) {
         socket.emit('player:joinRoom', savedSession);
+      } else {
+        checkCurrentRoomCode();
       }
     });
 
     socket.on('player:error', ({ message }) => {
       document.getElementById('error').textContent = message;
-      joinBtn.disabled = false;
-      joinBtn.textContent = 'Увійти';
+      resetJoinBtn();
     });
 
     socket.on('connect_error', () => {
       document.getElementById('error').textContent = 'Не вдалося підключитися до сервера. Онови сторінку або перевір інтернет.';
-      joinBtn.disabled = false;
-      joinBtn.textContent = 'Увійти';
+      resetJoinBtn();
     });
 
     // Запуск мікрофона через Web Audio API
     document.getElementById('micBtn').onclick = async () => {
+      const micBtn = document.getElementById('micBtn');
       const micError = document.getElementById('micError');
       micError.textContent = '';
+      micBtn.disabled = true;
 
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
@@ -354,6 +460,9 @@
         });
 
         const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') {
+          await audioCtx.resume().catch(() => {});
+        }
         const source = audioCtx.createMediaStreamSource(stream);
         const analyser = audioCtx.createAnalyser();
         analyser.fftSize = 256;
@@ -361,7 +470,7 @@
 
         const dataArray = new Uint8Array(analyser.frequencyBinCount);
 
-        document.getElementById('micBtn').style.display = 'none';
+        micBtn.style.display = 'none';
         document.getElementById('micStatus').style.display = 'none';
         document.getElementById('micUI').style.display = 'block';
 
@@ -396,6 +505,7 @@
         }, 100);
 
       } catch (err) {
+        micBtn.disabled = false;
         micError.textContent = 'Не вдалося отримати доступ до мікрофона. Перевір дозволи в браузері!';
       }
     };

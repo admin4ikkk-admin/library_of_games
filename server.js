@@ -206,8 +206,11 @@ function finishShakeRoom(code) {
   });
 }
 
+// Соло: залишаємо перевірений коефіцієнт 0.003 (при пакеті раз на 100мс)
 const SPEED_MULTIPLIER = 0.003;
-const TEAM_SPEED_MULTIPLIER = 0.032; // Для інтервалу 150ms (середня гучність команди)
+// Команди: мінімум 40 сек до 100% при максимальному крику (avgVol = 100%) незалежно від кількості гравців
+const TEAM_TARGET_SECONDS = 40;
+const RACE_BROADCAST_MS = 150;
 
 function generateRoomCode() {
   let code;
@@ -267,6 +270,10 @@ function getTeamMvps(room) {
 }
 
 function clearRoomIntervals(room) {
+  if (room.cdInterval) {
+    clearInterval(room.cdInterval);
+    room.cdInterval = null;
+  }
   if (room.timerInterval) {
     clearInterval(room.timerInterval);
     room.timerInterval = null;
@@ -274,6 +281,10 @@ function clearRoomIntervals(room) {
   if (room.teamTickInterval) {
     clearInterval(room.teamTickInterval);
     room.teamTickInterval = null;
+  }
+  if (room.soloTickInterval) {
+    clearInterval(room.soloTickInterval);
+    room.soloTickInterval = null;
   }
 }
 
@@ -319,6 +330,7 @@ function launchCountdown(roomCode, duration) {
     p.finishTime = null;
     p.roundVolume = 0;
     p.currentVolume = 0;
+    p.lastVolAt = 0;
   });
 
   if (room.mode === 'team') {
@@ -334,12 +346,13 @@ function launchCountdown(roomCode, duration) {
   let count = 3;
   io.to(roomCode).emit('race:countdown', { count });
 
-  const cdInterval = setInterval(() => {
+  room.cdInterval = setInterval(() => {
     count -= 1;
     if (count > 0) {
       io.to(roomCode).emit('race:countdown', { count });
     } else {
-      clearInterval(cdInterval);
+      clearInterval(room.cdInterval);
+      room.cdInterval = null;
       if (!rooms[roomCode]) return;
 
       room.state = 'racing';
@@ -353,42 +366,69 @@ function launchCountdown(roomCode, duration) {
       });
 
       if (room.mode === 'team') {
+        room.lastTeamTick = Date.now();
         room.teamTickInterval = setInterval(() => {
           if (!rooms[roomCode] || room.state !== 'racing') return;
 
-          let someoneFinished = false;
-          const teamsArr = Object.values(room.activeTeams);
+          const now = Date.now();
+          const dt = Math.min(0.5, Math.max(0.01, (now - (room.lastTeamTick || now)) / 1000));
+          room.lastTeamTick = now;
 
-          Object.values(room.players).forEach(p => {
-            p.currentVolume = Math.max(0, (Number(p.currentVolume) || 0) - 8);
+          let someoneFinished = false;
+          const playersArr = Object.values(room.players);
+          const teamsArr = Object.values(room.activeTeams);
+          const teamBuckets = {};
+
+          teamsArr.forEach(t => {
+            teamBuckets[t.id] = { count: 0, volSum: 0, totalRoundVol: 0 };
+          });
+
+          // Один прохід по гравцях (O(N)) замість вкладених фільтрів
+          playersArr.forEach(p => {
+            // Плавно зменшуємо гучність лише якщо від телефона не приходив свіжий пакет > 300мс
+            if (now - (p.lastVolAt || 0) > 300) {
+              p.currentVolume = Math.max(0, (Number(p.currentVolume) || 0) - 10);
+            }
+            const bucket = teamBuckets[p.teamId];
+            if (bucket) {
+              bucket.count += 1;
+              bucket.volSum += Number(p.currentVolume) || 0;
+              bucket.totalRoundVol += Number(p.roundVolume) || 0;
+            }
           });
 
           teamsArr.forEach(team => {
-            const members = Object.values(room.players).filter(p => p.teamId === team.id);
-            const avgVol = members.length > 0
-              ? members.reduce((sum, p) => sum + (p.currentVolume || 0), 0) / members.length
-              : 0;
+            const bucket = teamBuckets[team.id];
+            const avgVol = bucket && bucket.count > 0 ? bucket.volSum / bucket.count : 0;
 
             team.currentVolume = Math.round(avgVol);
             if (team.progress < 100 && avgVol > 0) {
-              team.progress = Math.min(100, +(team.progress + avgVol * TEAM_SPEED_MULTIPLIER).toFixed(2));
+              // avgVol=100% -> 100 / 40 = 2.5% за секунду -> рівно 40 сек до фінішу
+              const delta = (avgVol / TEAM_TARGET_SECONDS) * dt;
+              team.progress = Math.min(100, team.progress + delta);
               if (team.progress >= 100 && !team.finishTime) {
-                team.finishTime = Date.now() - room.startTime;
+                team.finishTime = now - room.startTime;
                 someoneFinished = true;
               }
             }
           });
 
           const ranking = getSortedTeams(room);
-          io.to(room.hostId).emit('host:teamRaceUpdate', { ranking });
+          const teamPlaces = {};
+          ranking.forEach((t, idx) => { teamPlaces[t.id] = idx + 1; });
 
-          Object.values(room.players).forEach(p => {
-            const teamPlace = ranking.findIndex(t => t.id === p.teamId) + 1;
+          io.to(room.hostId).emit('host:teamRaceUpdate', {
+            ranking: ranking.map(t => ({ id: t.id, progress: +t.progress.toFixed(2) }))
+          });
+
+          playersArr.forEach(p => {
+            const teamPlace = teamPlaces[p.teamId];
             const team = room.activeTeams[p.teamId];
-            if (teamPlace > 0 && team) {
-              const members = Object.values(room.players).filter(m => m.teamId === p.teamId);
-              const totalVol = members.reduce((s, m) => s + (m.roundVolume || 0), 0);
-              const contribution = totalVol > 0 ? Math.round(((p.roundVolume || 0) / totalVol) * 100) : 0;
+            const bucket = teamBuckets[p.teamId];
+            if (teamPlace && team && bucket) {
+              const contribution = bucket.totalRoundVol > 0
+                ? Math.round(((p.roundVolume || 0) / bucket.totalRoundVol) * 100)
+                : 0;
               io.to(p.id).emit('player:teamStats', {
                 progress: Math.round(team.progress),
                 place: teamPlace,
@@ -399,7 +439,24 @@ function launchCountdown(roomCode, duration) {
           });
 
           if (someoneFinished) finishRace(roomCode);
-        }, 150);
+        }, RACE_BROADCAST_MS);
+      } else {
+        // Соло: централізоване оновлення раз на 150мс замість розсилки рейтингу на кожен пакет звуку
+        room.soloTickInterval = setInterval(() => {
+          if (!rooms[roomCode] || room.state !== 'racing') return;
+
+          const ranking = getSortedPlayers(room);
+          io.to(room.hostId).emit('host:soloRaceUpdate', {
+            ranking: ranking.map(p => ({ id: p.id, progress: +p.progress.toFixed(2) }))
+          });
+
+          ranking.forEach((p, idx) => {
+            io.to(p.id).emit('player:stats', {
+              progress: Math.round(p.progress),
+              place: idx + 1
+            });
+          });
+        }, RACE_BROADCAST_MS);
       }
 
       room.timerInterval = setInterval(() => {
@@ -430,7 +487,10 @@ io.on('connection', (socket) => {
             roomCode: room.code,
             mode: room.mode,
             teams: Object.values(room.teams),
+            activeTeams: Object.values(room.activeTeams),
             state: room.state,
+            round: room.round,
+            timeLeft: room.timeLeft,
             players: Object.values(room.players)
           });
         }
@@ -485,8 +545,11 @@ io.on('connection', (socket) => {
       timeLeft: 60,
       round: 1,
       startTime: null,
+      lastTeamTick: null,
+      cdInterval: null,
       timerInterval: null,
-      teamTickInterval: null
+      teamTickInterval: null,
+      soloTickInterval: null
     };
 
     socket.join(code);
@@ -501,7 +564,22 @@ io.on('connection', (socket) => {
     console.log(`[${code}] Створено кімнату (${rooms[code].mode})`);
   });
 
-  socket.on('player:joinRoom', ({ roomCode, name, teamId, car = '🏎️', flagColor = '#00f3ff', playerToken } = {}) => {
+  // Легка перевірка режиму кімнати, щоб ховати вибір машинки/кольору в командному режимі
+  socket.on('player:checkRoom', ({ roomCode } = {}) => {
+    const code = String(roomCode || '').trim();
+    const room = /^\d{4}$/.test(code) ? rooms[code] : null;
+    if (!room) {
+      return socket.emit('player:roomInfo', { roomCode: code, exists: false });
+    }
+    socket.emit('player:roomInfo', {
+      roomCode: code,
+      exists: true,
+      mode: room.mode,
+      state: room.state
+    });
+  });
+
+  socket.on('player:joinRoom', ({ roomCode, name, teamId, car = '🏎️', flagColor = '#00e5ff', playerToken } = {}) => {
     const code = (roomCode || '').trim();
     const playerName = (name || '').trim().slice(0, 16);
     const allowedCars = ['🏎️', '🚗', '🚙', '🛻', '🏍️', '🚕', '🚓', '🚜', '🚚', '🚌'];
@@ -515,14 +593,14 @@ io.on('connection', (socket) => {
       return socket.emit('player:error', { message: 'Кімнату з таким кодом не знайдено!' });
     }
     const room = rooms[code];
-    if (Object.values(room.players).length >= 150) {
+    const existing = Object.values(room.allPlayers).find(p => p.token === token);
+    if (!existing && Object.values(room.players).length >= 150) {
       return socket.emit('player:error', { message: 'Кімната досягла максимальної кількості гравців.' });
     }
     if (!playerName) {
       return socket.emit('player:error', { message: 'Введи свій нік!' });
     }
 
-    const existing = Object.values(room.allPlayers).find(p => p.token === token);
     const nameTaken = Object.values(room.allPlayers).find(p =>
       p.token !== token && p.name.toLowerCase() === playerName.toLowerCase()
     );
@@ -546,9 +624,11 @@ io.on('connection', (socket) => {
       delete room.players[existing.id];
       delete room.allPlayers[existing.id];
       existing.id = socket.id;
-      existing.icon = selectedCar;
-      existing.flagColor = selectedFlagColor;
-      existing.color = selectedFlagColor;
+      if (room.mode === 'solo') {
+        existing.icon = selectedCar;
+        existing.flagColor = selectedFlagColor;
+        existing.color = selectedFlagColor;
+      }
       existing.token = token;
       room.allPlayers[socket.id] = existing;
       room.players[socket.id] = existing;
@@ -560,12 +640,14 @@ io.on('connection', (socket) => {
         token,
         icon: selectedCar,
         flagColor: selectedFlagColor,
-        color: selectedFlagColor,
+        color: assignedTeam ? assignedTeam.color : selectedFlagColor,
         teamId: assignedTeam ? assignedTeam.id : null,
         teamName: assignedTeam ? assignedTeam.name : null,
+        teamIcon: assignedTeam ? assignedTeam.icon : null,
         progress: 0,
         currentVolume: 0,
         roundVolume: 0,
+        lastVolAt: 0,
         finishTime: null
       };
       room.players[socket.id] = playerObj;
@@ -682,6 +764,7 @@ io.on('connection', (socket) => {
       p.progress = 0;
       p.currentVolume = 0;
       p.roundVolume = 0;
+      p.lastVolAt = 0;
       p.finishTime = null;
     });
     if (room.mode === 'team') {
@@ -714,35 +797,26 @@ io.on('connection', (socket) => {
 
     const safeVol = Math.max(0, Math.min(100, Math.round(Number(volume) || 0)));
     player.currentVolume = safeVol;
+    player.lastVolAt = now;
 
     if (room.state === 'racing') {
       player.roundVolume = (player.roundVolume || 0) + safeVol;
 
       if (room.mode === 'solo' && player.progress < 100) {
-        player.progress = Math.min(100, +(player.progress + safeVol * SPEED_MULTIPLIER).toFixed(2));
+        player.progress = Math.min(100, player.progress + safeVol * SPEED_MULTIPLIER);
         if (player.progress >= 100 && !player.finishTime) {
-          player.finishTime = Date.now() - room.startTime;
+          player.finishTime = now - room.startTime;
+          finishRace(roomCode);
         }
-
-        const ranking = getSortedPlayers(room);
-        const place = ranking.findIndex(p => p.id === socket.id) + 1;
-
-        io.to(room.hostId).emit('host:raceUpdate', {
-          id: socket.id,
-          volume: safeVol,
-          progress: player.progress,
-          ranking
-        });
-
-        socket.emit('player:stats', {
-          progress: Math.round(player.progress),
-          place
-        });
-
-        if (player.progress >= 100) finishRace(roomCode);
       }
     } else if (room.state === 'lobby') {
-      io.to(room.hostId).emit('host:playerVolume', { id: socket.id, volume: safeVol });
+      if (now - (player.lastLobbyEmitAt || 0) >= 120) {
+        if (safeVol > 0 || (player.lastEmittedVol || 0) > 0) {
+          player.lastLobbyEmitAt = now;
+          player.lastEmittedVol = safeVol;
+          io.to(room.hostId).emit('host:playerVolume', { id: socket.id, volume: safeVol });
+        }
+      }
     }
   });
 
