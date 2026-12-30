@@ -7,9 +7,9 @@ const MAX_TAPS_PER_SEC = 22;
 
 // Цільова кількість тапів на одного гравця (для автобалансу команд різного розміру)
 const PACE_TAPS_PER_PLAYER = {
-  short: 110,  // ~20–25 с (зручно для швидкого тесту)
-  normal: 185, // ~35–42 с
-  long: 280    // ~55–65 с
+  short: 270,  // ~23–26 с
+  normal: 520, // ~48–55 с
+  long: 950    // ~1:30–2:00 (90–120 с)
 };
 
 module.exports = function registerSnowball(io) {
