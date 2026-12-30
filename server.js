@@ -10,7 +10,6 @@ const io = new Server(server);
 
 require('./games/camera')(io);
 require('./games/tree')(io);
-require('./games/builder')(io);
 require('./games/snowball')(io);
 
 const HOST_PASSWORD = process.env.HOST_PASSWORD || 'Nakonechnyi2026!';

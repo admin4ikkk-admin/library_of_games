@@ -6,7 +6,7 @@
     { id: 'openAuctionCard', icon: '💰', title: 'Грошовий аукціон / Блеф', url: '/auction.html', game: 'auction', status: 'ready' },
     { id: 'openPixelCard', icon: '🌈', title: 'Піксельна стіна', url: '/pixel.html', game: 'pixel', status: 'ready' },
     { id: 'openCameraCard', icon: '📸', title: 'Камера правди', url: '/camera.html', game: 'camera', status: 'soon' },
-    { id: 'openBuilderCard', icon: '🎄', title: 'Ялинка / Будинок', url: '/builder.html', game: 'builder', status: 'soon' },
+    { id: 'openTreeCard', icon: '🎄', title: 'Ялинка з фото', url: '/tree.html', game: 'tree', status: 'ready' },
     { id: 'openSnowballCard', icon: '⛄', title: 'Сніжний бій', url: '/snowball.html', game: 'snowball', status: 'soon' }
   ];
 
