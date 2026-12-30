@@ -1,0 +1,988 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Ялинка з фото — Ведучий</title>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    html, body {
+      width: 100%; height: 100%;
+      background: #020617; color: #fff;
+      overflow: hidden;
+      display: flex; align-items: center; justify-content: center;
+      user-select: none;
+    }
+
+    /* Жорстка сцена 16:9 під public/tree.jpeg — кульки нікуди не з'їжджають */
+    .stage {
+      position: relative;
+      width: min(100vw, 177.7778vh);
+      height: min(100vh, 56.25vw);
+      overflow: hidden;
+      background: #040d21;
+      container-type: inline-size;
+      box-shadow: 0 0 80px rgba(0, 0, 0, 0.9);
+    }
+    .bg {
+      position: absolute; inset: 0;
+      width: 100%; height: 100%;
+      object-fit: cover;
+      pointer-events: none;
+      z-index: 1;
+      transition: filter 0.8s ease;
+    }
+    .stage.lit .bg { filter: brightness(1.06) saturate(1.08); }
+
+    #snowCanvas {
+      position: absolute; inset: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    /* Гірлянди (запалюються кнопкою "Запалити") */
+    .garland-svg {
+      position: absolute; inset: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+      z-index: 3;
+      opacity: 0;
+      transition: opacity 0.9s ease;
+    }
+    .stage.lit .garland-svg { opacity: 1; }
+    .bulb {
+      animation: twinkle var(--dur, 2.2s) ease-in-out var(--delay, 0s) infinite alternate;
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+    @keyframes twinkle {
+      0%   { opacity: 0.42; transform: scale(0.85); }
+      100% { opacity: 1;    transform: scale(1.25); }
+    }
+
+    /* Зірка на верхівці */
+    .star-topper {
+      position: absolute;
+      left: 50%; top: 5.5%;
+      width: 5.4cqw; height: 5.4cqw;
+      transform: translate(-50%, -50%);
+      z-index: 5;
+      pointer-events: none;
+      filter: drop-shadow(0 0 0.9cqw rgba(255, 215, 90, 0.7));
+      transition: transform 0.8s cubic-bezier(.22,1,.36,1), filter 0.8s ease;
+    }
+    .stage.lit .star-topper {
+      transform: translate(-50%, -50%) scale(1.18);
+      filter: drop-shadow(0 0 1.4cqw rgba(255, 230, 120, 1)) drop-shadow(0 0 3.2cqw rgba(255, 190, 50, 0.9));
+      animation: starPulse 2.4s ease-in-out infinite alternate;
+    }
+    @keyframes starPulse {
+      0%   { transform: translate(-50%, -50%) scale(1.12); }
+      100% { transform: translate(-50%, -50%) scale(1.26); }
+    }
+
+    /* Шар кульок */
+    .ornaments-layer {
+      position: absolute; inset: 0;
+      z-index: 4;
+      pointer-events: none;
+    }
+    .ornament {
+      position: absolute;
+      left: var(--x, 50%);
+      top: var(--y, 50%);
+      width: var(--d, 5cqw);
+      height: var(--d, 5cqw);
+      transform: translate(-50%, -50%);
+      transition: left 0.5s cubic-bezier(.22,1,.36,1), top 0.5s cubic-bezier(.22,1,.36,1),
+                  width 0.5s cubic-bezier(.22,1,.36,1), height 0.5s cubic-bezier(.22,1,.36,1);
+      pointer-events: auto;
+      cursor: pointer;
+    }
+    .ornament-swing {
+      position: relative;
+      width: 100%; height: 100%;
+      transform-origin: 50% -18%;
+      animation: sway var(--sway-dur, 4.5s) ease-in-out var(--sway-delay, 0s) infinite alternate;
+    }
+    @keyframes sway {
+      0%   { transform: rotate(calc(var(--sway-deg, 2.2deg) * -1)); }
+      100% { transform: rotate(var(--sway-deg, 2.2deg)); }
+    }
+    .ornament.pop .ornament-swing {
+      animation: dropIn 0.65s cubic-bezier(.18,1.35,.32,1) forwards,
+                 sway var(--sway-dur, 4.5s) ease-in-out 0.65s infinite alternate;
+    }
+    @keyframes dropIn {
+      0%   { transform: scale(0.1) translateY(-40%); opacity: 0; }
+      70%  { transform: scale(1.12) translateY(0); opacity: 1; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+    .ornament .string {
+      position: absolute;
+      left: 50%; top: -22%;
+      width: 1.5px; height: 22%;
+      transform: translateX(-50%);
+      background: linear-gradient(180deg, rgba(255,240,190,0.2), rgba(255,220,130,0.85));
+      pointer-events: none;
+    }
+    .ornament .cap {
+      position: absolute;
+      left: 50%; top: -8%;
+      width: 24%; height: 14%;
+      transform: translateX(-50%);
+      border-radius: 25% 25% 15% 15%;
+      background: linear-gradient(90deg, #b88a1e, #ffe999, #a67814);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.6);
+      z-index: 2;
+      pointer-events: none;
+    }
+    .ornament .ball {
+      position: relative;
+      width: 100%; height: 100%;
+      border-radius: 50%;
+      overflow: hidden;
+      border: max(2px, 0.22cqw) solid var(--c, #ffd75a);
+      box-shadow:
+        0 0.25cqw 0.7cqw rgba(0,0,0,0.62),
+        0 0 0.65cqw var(--c, #ffd75a);
+      background: #0d1b38;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .ornament:hover .ball {
+      transform: scale(1.22);
+      z-index: 15;
+      box-shadow: 0 0.4cqw 1.2cqw rgba(0,0,0,0.75), 0 0 1.4cqw var(--c, #ffd75a);
+    }
+    .ornament:hover { z-index: 20; }
+    .ornament .ball img {
+      width: 100%; height: 100%;
+      object-fit: cover;
+      display: block;
+      pointer-events: none;
+    }
+    /* Скляний блік на кульці */
+    .ornament .ball::after {
+      content: '';
+      position: absolute; inset: 0;
+      border-radius: 50%;
+      background:
+        radial-gradient(circle at 30% 24%, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0.06) 24%, transparent 45%),
+        radial-gradient(circle at 50% 50%, transparent 62%, rgba(0,0,0,0.34) 100%);
+      pointer-events: none;
+    }
+    .ornament .name-tag {
+      position: absolute;
+      left: 50%; top: calc(100% + 2px);
+      transform: translateX(-50%);
+      background: rgba(5, 13, 32, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #fff;
+      font-size: 0.76cqw;
+      font-weight: 800;
+      padding: 1px 0.45cqw;
+      border-radius: 999px;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .stage.show-labels .ornament .name-tag,
+    .ornament:hover .name-tag { opacity: 1; }
+
+    /* Два симетричні QR у верхніх кутах (не перекривають хатинки й місяць) */
+    .qr-card {
+      position: absolute;
+      top: 2.6%;
+      width: 12.6cqw;
+      padding: 0.75cqw;
+      border-radius: 1.1cqw;
+      background: rgba(5, 14, 34, 0.78);
+      border: 1px solid rgba(255, 215, 90, 0.42);
+      backdrop-filter: blur(8px);
+      text-align: center;
+      z-index: 10;
+      box-shadow: 0 0.5cqw 1.6cqw rgba(0,0,0,0.55);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+    .qr-card.left { left: 1.8%; }
+    .qr-card.right { right: 1.8%; }
+    .stage.hide-qr .qr-card { opacity: 0; transform: translateY(-12%); pointer-events: none; }
+    .qr-box {
+      background: #fff;
+      padding: 0.45cqw;
+      border-radius: 0.65cqw;
+      margin-bottom: 0.55cqw;
+    }
+    .qr-box img, .qr-box canvas {
+      width: 100% !important;
+      height: auto !important;
+      display: block;
+    }
+    .qr-hint {
+      font-size: 0.74cqw;
+      font-weight: 700;
+      color: #dbeafe;
+      opacity: 0.92;
+      margin-bottom: 0.15cqw;
+    }
+    .qr-code {
+      font-size: 1.75cqw;
+      font-weight: 900;
+      letter-spacing: 0.18em;
+      color: #ffd75a;
+      text-shadow: 0 0 0.7cqw rgba(255, 215, 90, 0.5);
+      line-height: 1.1;
+    }
+    .qr-count {
+      display: inline-block;
+      margin-top: 0.4cqw;
+      padding: 0.18cqw 0.65cqw;
+      border-radius: 999px;
+      background: rgba(0, 243, 255, 0.16);
+      border: 1px solid rgba(0, 243, 255, 0.4);
+      font-size: 0.78cqw;
+      font-weight: 800;
+      color: #7df9ff;
+    }
+
+    /* Плаваюча панель керування */
+    .toolbar {
+      position: absolute;
+      bottom: 1.6%; left: 50%;
+      transform: translateX(-50%);
+      display: flex; align-items: center; gap: 0.5cqw;
+      padding: 0.42cqw 0.65cqw;
+      border-radius: 999px;
+      background: rgba(5, 14, 34, 0.76);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      backdrop-filter: blur(8px);
+      z-index: 12;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+    .stage.hide-ui .toolbar { opacity: 0; transform: translate(-50%, 140%); pointer-events: none; }
+    .tb-btn {
+      border: 0;
+      border-radius: 999px;
+      padding: 0.45cqw 0.95cqw;
+      font-size: 0.88cqw;
+      font-weight: 800;
+      cursor: pointer;
+      color: #fff;
+      background: rgba(255,255,255,0.12);
+      white-space: nowrap;
+      transition: background 0.18s ease, transform 0.15s ease;
+    }
+    .tb-btn:hover { background: rgba(255,255,255,0.22); transform: translateY(-1px); }
+    .tb-btn.gold {
+      background: linear-gradient(90deg, #f59e0b, #ffd75a);
+      color: #1c1200;
+    }
+    .tb-btn.gold.active {
+      background: linear-gradient(90deg, #10b981, #34d399);
+      color: #022c22;
+    }
+    .tb-btn.danger { background: rgba(255, 59, 92, 0.25); border: 1px solid rgba(255, 59, 92, 0.5); }
+
+    /* Міні-сповіщення про нову кульку */
+    .toast {
+      position: absolute;
+      left: 50%; bottom: 9.5%;
+      transform: translate(-50%, 20px);
+      display: flex; align-items: center; gap: 0.8cqw;
+      padding: 0.55cqw 1.1cqw 0.55cqw 0.55cqw;
+      border-radius: 999px;
+      background: rgba(6, 16, 40, 0.9);
+      border: 1.5px solid #ffd75a;
+      box-shadow: 0 0.6cqw 2cqw rgba(0,0,0,0.65);
+      z-index: 15;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease, transform 0.3s cubic-bezier(.22,1,.36,1);
+      max-width: 44cqw;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+    .toast img {
+      width: 3cqw; height: 3cqw;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2px solid #ffd75a;
+      flex-shrink: 0;
+    }
+    .toast-title { font-size: 0.95cqw; font-weight: 900; color: #ffd75a; white-space: nowrap; }
+    .toast-wish { font-size: 0.82cqw; color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 30cqw; }
+
+    /* Модалки: Spotlight / Пароль / Очистка */
+    .overlay {
+      position: fixed; inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      backdrop-filter: blur(8px);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 50;
+      padding: 16px;
+    }
+    .hidden { display: none !important; }
+    .modal-card {
+      width: 100%; max-width: 420px;
+      background: rgba(9, 20, 48, 0.96);
+      border: 1.5px solid rgba(255, 215, 90, 0.5);
+      border-radius: 26px;
+      padding: 26px;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.75);
+    }
+    .spot-ball {
+      width: 240px; height: 240px;
+      margin: 0 auto 18px;
+      border-radius: 50%;
+      border: 5px solid #ffd75a;
+      overflow: hidden;
+      box-shadow: 0 0 36px rgba(255, 215, 90, 0.5);
+      position: relative;
+    }
+    .spot-ball img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .spot-name { font-size: 1.85rem; font-weight: 900; color: #ffd75a; margin-bottom: 8px; }
+    .spot-wish { font-size: 1.15rem; color: #e2e8f0; min-height: 28px; margin-bottom: 20px; line-height: 1.35; }
+    .modal-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+    .m-btn {
+      border: 0; border-radius: 12px; padding: 11px 18px;
+      font-weight: 800; font-size: 0.96rem; cursor: pointer;
+    }
+    .m-gold { background: linear-gradient(90deg, #f59e0b, #ffd75a); color: #1c1200; }
+    .m-ghost { background: rgba(255,255,255,0.12); color: #fff; border: 1px solid rgba(255,255,255,0.22); }
+    .m-red { background: rgba(255,59,92,0.25); color: #ff8ca3; border: 1px solid rgba(255,59,92,0.55); }
+    .auth-input {
+      width: 100%; padding: 13px; border-radius: 12px;
+      border: 1px solid rgba(255,215,90,0.45);
+      background: rgba(255,255,255,0.08); color: #fff;
+      font-size: 1rem; text-align: center; margin: 14px 0 10px; outline: none;
+    }
+    .auth-err { color: #ff6b81; min-height: 20px; font-size: 0.9rem; margin-bottom: 8px; }
+  </style>
+</head>
+<body>
+  <div id="stage" class="stage show-labels">
+    <img src="/tree.jpeg" class="bg" alt="Новорічна ялинка">
+    <canvas id="snowCanvas"></canvas>
+
+    <!-- Гірлянди, які засвічуються кнопкою "Запалити" -->
+    <svg id="garlandSvg" class="garland-svg" viewBox="0 0 1600 900" preserveAspectRatio="none"></svg>
+
+    <!-- Золота зірка на шпилі -->
+    <svg id="starTopper" class="star-topper" viewBox="0 0 100 100">
+      <defs>
+        <radialGradient id="sg" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#fff8cc"/>
+          <stop offset="55%" stop-color="#ffd75a"/>
+          <stop offset="100%" stop-color="#f59e0b"/>
+        </radialGradient>
+      </defs>
+      <polygon fill="url(#sg)" points="50,4 61,35 94,35 67,54 77,86 50,67 23,86 33,54 6,35 39,35"/>
+      <polygon fill="#fffce0" opacity="0.7" points="50,18 55,40 76,50 55,60 50,82 45,60 24,50 45,40"/>
+    </svg>
+
+    <!-- Кульки гостей -->
+    <div id="ornamentsLayer" class="ornaments-layer"></div>
+
+    <!-- Два однакові QR у верхніх кутах -->
+    <div class="qr-card left">
+      <div class="qr-box" id="qrLeft"></div>
+      <div class="qr-hint">Повісь своє фото!</div>
+      <div class="qr-code" id="codeLeft">----</div>
+      <div class="qr-count">🎄 <span class="cntVal">0</span> / <span class="maxVal">150</span></div>
+    </div>
+    <div class="qr-card right">
+      <div class="qr-box" id="qrRight"></div>
+      <div class="qr-hint">Повісь своє фото!</div>
+      <div class="qr-code" id="codeRight">----</div>
+      <div class="qr-count">🎄 <span class="cntVal">0</span> / <span class="maxVal">150</span></div>
+    </div>
+
+    <!-- Міні-сповіщення при появі нового фото -->
+    <div id="toast" class="toast">
+      <img id="toastImg" src="" alt="">
+      <div>
+        <div id="toastTitle" class="toast-title"></div>
+        <div id="toastWish" class="toast-wish"></div>
+      </div>
+    </div>
+
+    <!-- Плаваюча панель керування (клавіша H ховає/показує) -->
+    <div id="toolbar" class="toolbar">
+      <button id="lightsBtn" class="tb-btn gold">✨ Запалити</button>
+      <button id="randomBtn" class="tb-btn">🎲 Фото дня</button>
+      <button id="qrBtn" class="tb-btn">📱 QR</button>
+      <button id="clearBtn" class="tb-btn danger">🗑 Очистити</button>
+      <button id="fsBtn" class="tb-btn" title="На весь екран">⛶</button>
+      <button id="backBtn" class="tb-btn" title="До бібліотеки">←</button>
+    </div>
+  </div>
+
+  <!-- Модалка пароля (тільки якщо відкрито напряму без сесії) -->
+  <div id="authModal" class="overlay hidden">
+    <div class="modal-card">
+      <h2 style="color:#ffd75a;font-size:1.6rem;">🎄 Ялинка з фото</h2>
+      <p style="opacity:0.8;margin-top:6px;">Введи пароль ведучого</p>
+      <input id="authPass" class="auth-input" type="password" placeholder="Пароль..." autocomplete="off">
+      <div id="authErr" class="auth-err"></div>
+      <button id="authSubmit" class="m-btn m-gold" style="width:100%;">Увійти</button>
+    </div>
+  </div>
+
+  <!-- Збільшена кулька (Spotlight + модерація) -->
+  <div id="spotlight" class="overlay hidden">
+    <div class="modal-card" style="max-width:440px;">
+      <div id="spotBall" class="spot-ball"><img id="spotImg" src="" alt=""></div>
+      <div id="spotName" class="spot-name"></div>
+      <div id="spotWish" class="spot-wish"></div>
+      <div class="modal-actions">
+        <button id="spotNext" class="m-btn m-gold">🎲 Ще фото</button>
+        <button id="spotDel" class="m-btn m-red">🗑 Прибрати</button>
+        <button id="spotClose" class="m-btn m-ghost">Закрити</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Підтвердження очистки -->
+  <div id="clearModal" class="overlay hidden">
+    <div class="modal-card" style="max-width:380px;">
+      <h2 style="color:#ffd75a;margin-bottom:10px;">Очистити ялинку?</h2>
+      <p style="opacity:0.85;margin-bottom:20px;">Усі фото будуть зняті. QR-код і код кімнати залишаться тими самими.</p>
+      <div class="modal-actions">
+        <button id="clearCancel" class="m-btn m-ghost">Скасувати</button>
+        <button id="clearConfirm" class="m-btn m-red">Так, очистити</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    const $ = id => document.getElementById(id);
+
+    const STORAGE_PASS = 'host_session_pass';
+    const STORAGE_CODE = 'tree_room_code';
+    const STORAGE_TOKEN = 'tree_host_token';
+
+    let password = '';
+    let hostAuthed = false;
+    let currentCode = '';
+    let isLit = false;
+    let maxOrnaments = 150;
+    let activeSpotId = null;
+    let toastTimer = null;
+
+    // Упорядкований масив кульок + швидкий доступ за id
+    const ornaments = [];
+    const ornamentEls = new Map();
+
+    // -------- Авторизація --------
+    function sendAuth() {
+      if (password) socket.emit('host:auth', password);
+    }
+
+    if (window.parent !== window) {
+      window.addEventListener('message', e => {
+        if (e.data?.type === 'tree:auth' && e.data.password) {
+          password = e.data.password;
+          sessionStorage.setItem(STORAGE_PASS, password);
+          sendAuth();
+        }
+      });
+    }
+
+    const storedPass = sessionStorage.getItem(STORAGE_PASS);
+    if (storedPass) {
+      password = storedPass;
+    } else if (window.parent === window) {
+      $('authModal').classList.remove('hidden');
+      setTimeout(() => $('authPass').focus(), 100);
+    }
+
+    socket.on('connect', () => {
+      if (password) sendAuth();
+    });
+
+    function submitPassword() {
+      const val = $('authPass').value.trim();
+      if (!val) return;
+      $('authErr').textContent = '';
+      password = val;
+      sendAuth();
+    }
+    $('authSubmit').onclick = submitPassword;
+    $('authPass').addEventListener('keydown', e => { if (e.key === 'Enter') submitPassword(); });
+
+    socket.on('host:authSuccess', () => {
+      hostAuthed = true;
+      sessionStorage.setItem(STORAGE_PASS, password);
+      $('authModal').classList.add('hidden');
+
+      const savedCode = sessionStorage.getItem(STORAGE_CODE);
+      const savedToken = sessionStorage.getItem(STORAGE_TOKEN);
+      if (savedCode && savedToken) {
+        socket.emit('tree:resumeHost', { code: savedCode, hostToken: savedToken });
+      } else {
+        socket.emit('tree:createRoom');
+      }
+    });
+
+    socket.on('host:authError', e => {
+      hostAuthed = false;
+      sessionStorage.removeItem(STORAGE_PASS);
+      $('authModal').classList.remove('hidden');
+      $('authErr').textContent = e?.message || 'Невірний пароль';
+    });
+
+    socket.on('tree:resumeFailed', () => {
+      sessionStorage.removeItem(STORAGE_CODE);
+      sessionStorage.removeItem(STORAGE_TOKEN);
+      socket.emit('tree:createRoom');
+    });
+
+    socket.on('tree:error', e => {
+      if (e?.message) console.warn('Tree error:', e.message);
+    });
+
+    // -------- QR --------
+    function renderQr(code) {
+      const url = `${location.origin}/tree-player.html?code=${encodeURIComponent(code)}`;
+      ['qrLeft', 'qrRight'].forEach(id => {
+        const el = $(id);
+        el.innerHTML = '';
+        new QRCode(el, {
+          text: url,
+          width: 240,
+          height: 240,
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      });
+      $('codeLeft').textContent = code;
+      $('codeRight').textContent = code;
+    }
+
+    function updateCounts() {
+      document.querySelectorAll('.cntVal').forEach(el => { el.textContent = ornaments.length; });
+      document.querySelectorAll('.maxVal').forEach(el => { el.textContent = maxOrnaments; });
+    }
+
+    // -------- Геометрія ялинки (1600x900) під public/tree.jpeg --------
+    const W = 1600, H = 900;
+    const TIERS = [22, 30, 51, 82, 101, 150];
+    const PROFILE = [
+      [16.0, 2.2], [23.0, 6.0], [33.0, 10.5], [44.0, 14.5],
+      [55.0, 18.0], [66.0, 21.0], [76.0, 23.0], [82.0, 22.0]
+    ];
+
+    function halfWidthPct(yPct) {
+      if (yPct <= PROFILE[0][0]) return PROFILE[0][1];
+      if (yPct >= PROFILE[PROFILE.length - 1][0]) return PROFILE[PROFILE.length - 1][1];
+      for (let i = 0; i < PROFILE.length - 1; i++) {
+        const [y0, w0] = PROFILE[i];
+        const [y1, w1] = PROFILE[i + 1];
+        if (yPct >= y0 && yPct <= y1) {
+          return w0 + ((yPct - y0) / (y1 - y0)) * (w1 - w0);
+        }
+      }
+      return 0;
+    }
+
+    function gcd(a, b) {
+      while (b) { [a, b] = [b, a % b]; }
+      return a;
+    }
+
+    const layoutCache = new Map();
+    function getTierLayout(needed) {
+      const target = TIERS.find(t => t >= needed) || 150;
+      if (layoutCache.has(target)) return layoutCache.get(target);
+
+      let lo = 18, hi = 88;
+      let best = { d: 35, slots: [] };
+      for (let iter = 0; iter < 30; iter++) {
+        const mid = (lo + hi) / 2;
+        const dx = mid * 1.22;
+        const dy = mid * 1.15;
+        let yPx = (18.5 / 100) * H + mid * 0.5;
+        const yEnd = (80.5 / 100) * H - mid * 0.5;
+        const flat = [];
+        let rowIdx = 0;
+
+        while (yPx <= yEnd) {
+          const yp = (yPx / H) * 100;
+          const hwPx = (halfWidthPct(yp) / 100) * W;
+          const usableW = Math.max(0, 2 * hwPx - mid * 0.55);
+          let nInRow = Math.floor(usableW / dx) + 1;
+          if (hwPx < mid * 0.35) nInRow = 1;
+
+          if (nInRow === 1) {
+            flat.push([50, yp]);
+          } else {
+            const span = (nInRow - 1) * dx;
+            const startX = W / 2 - span / 2;
+            for (let j = 0; j < nInRow; j++) {
+              const seedX = ((rowIdx * 31 + j * 17) % 11) - 5;
+              const seedY = ((rowIdx * 13 + j * 29) % 9) - 4;
+              flat.push([
+                ((startX + j * dx + seedX * mid * 0.012) / W) * 100,
+                ((yPx + seedY * mid * 0.012) / H) * 100
+              ]);
+            }
+          }
+          yPx += dy;
+          rowIdx++;
+        }
+
+        if (flat.length >= target) {
+          best = { d: mid, slots: flat };
+          lo = mid;
+        } else {
+          hi = mid;
+        }
+      }
+
+      // Розсіваємо слоти рівномірно по всій кроні, щоб перші гості не збивалися в одну купу
+      const L = best.slots.length;
+      let step = Math.max(1, Math.round(L * 0.382));
+      while (L > 1 && gcd(step, L) !== 1) step++;
+      const scattered = [];
+      for (let i = 0; i < L; i++) {
+        scattered.push(best.slots[(i * step + Math.floor(L / 5)) % L]);
+      }
+
+      const res = {
+        target,
+        dCqw: (best.d / W) * 100,
+        slots: scattered
+      };
+      layoutCache.set(target, res);
+      return res;
+    }
+
+    function recomputeLayout() {
+      const layout = getTierLayout(Math.max(1, ornaments.length));
+      $('stage').classList.toggle('show-labels', layout.target <= 51);
+      ornaments.forEach((o, i) => {
+        const el = ornamentEls.get(o.id);
+        const slot = layout.slots[i];
+        if (!el || !slot) return;
+        el.style.setProperty('--x', slot[0].toFixed(2) + '%');
+        el.style.setProperty('--y', slot[1].toFixed(2) + '%');
+        el.style.setProperty('--d', layout.dCqw.toFixed(2) + 'cqw');
+      });
+      updateCounts();
+    }
+
+    function createOrnamentEl(o, isNew) {
+      const el = document.createElement('div');
+      el.className = isNew ? 'ornament pop' : 'ornament';
+      el.style.setProperty('--c', o.color);
+      // Легке випадкове похитування кожної кульки
+      const hash = Array.from(o.id).reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+      el.style.setProperty('--sway-dur', (3.6 + (hash % 24) * 0.1).toFixed(1) + 's');
+      el.style.setProperty('--sway-delay', ((hash % 20) * -0.25).toFixed(2) + 's');
+      el.style.setProperty('--sway-deg', (1.4 + (hash % 12) * 0.15).toFixed(2) + 'deg');
+
+      const swing = document.createElement('div');
+      swing.className = 'ornament-swing';
+
+      const str = document.createElement('div');
+      str.className = 'string';
+      const cap = document.createElement('div');
+      cap.className = 'cap';
+
+      const ball = document.createElement('div');
+      ball.className = 'ball';
+      const img = document.createElement('img');
+      img.src = o.dataUrl;
+      img.alt = o.name;
+      ball.appendChild(img);
+
+      const tag = document.createElement('div');
+      tag.className = 'name-tag';
+      tag.textContent = o.name;
+
+      swing.append(str, cap, ball, tag);
+      el.appendChild(swing);
+
+      el.onclick = () => openSpotlight(o.id);
+      return el;
+    }
+
+    function showToast(o, replaced) {
+      $('toastImg').src = o.dataUrl;
+      $('toastImg').style.borderColor = o.color;
+      $('toast').style.borderColor = o.color;
+      $('toastTitle').textContent = replaced ? `${o.name} оновив(ла) кульку!` : `${o.name} прикрасив(ла) ялинку!`;
+      $('toastWish').textContent = o.wish || '';
+      $('toastWish').style.display = o.wish ? 'block' : 'none';
+      $('toast').classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => $('toast').classList.remove('show'), 3200);
+    }
+
+    // -------- Події від сервера --------
+    socket.on('tree:roomState', state => {
+      currentCode = state.code;
+      maxOrnaments = state.max || 150;
+      sessionStorage.setItem(STORAGE_CODE, state.code);
+      sessionStorage.setItem(STORAGE_TOKEN, state.hostToken);
+
+      renderQr(state.code);
+      setLightsUI(!!state.lit, false);
+
+      ornaments.length = 0;
+      ornamentEls.clear();
+      $('ornamentsLayer').innerHTML = '';
+
+      (state.ornaments || []).forEach(o => {
+        ornaments.push(o);
+        const el = createOrnamentEl(o, false);
+        ornamentEls.set(o.id, el);
+        $('ornamentsLayer').appendChild(el);
+      });
+      recomputeLayout();
+    });
+
+    socket.on('tree:ornamentAdded', ({ ornament, replaced }) => {
+      const idx = ornaments.findIndex(o => o.id === ornament.id);
+      if (idx !== -1) {
+        ornaments[idx] = ornament;
+        const el = ornamentEls.get(ornament.id);
+        if (el) {
+          el.style.setProperty('--c', ornament.color);
+          el.querySelector('img').src = ornament.dataUrl;
+          el.querySelector('img').alt = ornament.name;
+          el.querySelector('.name-tag').textContent = ornament.name;
+          el.classList.remove('pop');
+          void el.offsetWidth;
+          el.classList.add('pop');
+        }
+      } else {
+        ornaments.push(ornament);
+        const el = createOrnamentEl(ornament, true);
+        ornamentEls.set(ornament.id, el);
+        $('ornamentsLayer').appendChild(el);
+      }
+      recomputeLayout();
+      showToast(ornament, replaced);
+      if (activeSpotId === ornament.id) openSpotlight(ornament.id);
+    });
+
+    socket.on('tree:ornamentRemoved', ({ ornamentId }) => {
+      const idx = ornaments.findIndex(o => o.id === ornamentId);
+      if (idx !== -1) ornaments.splice(idx, 1);
+      const el = ornamentEls.get(ornamentId);
+      if (el) { el.remove(); ornamentEls.delete(ornamentId); }
+      if (activeSpotId === ornamentId) closeSpotlight();
+      recomputeLayout();
+    });
+
+    socket.on('tree:cleared', () => {
+      ornaments.length = 0;
+      ornamentEls.clear();
+      $('ornamentsLayer').innerHTML = '';
+      closeSpotlight();
+      recomputeLayout();
+    });
+
+    socket.on('tree:lights', ({ lit }) => setLightsUI(!!lit, !!lit));
+
+    // -------- Гірлянди + Web Audio дзвіночок --------
+    function buildGarlands() {
+      const svg = $('garlandSvg');
+      const ns = 'http://www.w3.org/2000/svg';
+      const curves = [
+        [680, 240, 800, 282, 920, 232],
+        [600, 345, 800, 404, 1000, 336],
+        [520, 462, 800, 526, 1080, 452],
+        [456, 580, 800, 648, 1144, 570],
+        [412, 694, 800, 762, 1188, 684]
+      ];
+      const colors = ['#ffe57f', '#ff6b81', '#7df9ff', '#ffd75a', '#69f0ae', '#fff3c4'];
+      let bulbIdx = 0;
+
+      curves.forEach(([x0, y0, cx, cy, x1, y1], ci) => {
+        const path = document.createElementNS(ns, 'path');
+        path.setAttribute('d', `M ${x0} ${y0} Q ${cx} ${cy} ${x1} ${y1}`);
+        path.setAttribute('fill', 'none');
+        path.setAttribute('stroke', 'rgba(255,230,160,0.28)');
+        path.setAttribute('stroke-width', '2.2');
+        svg.appendChild(path);
+
+        const count = 9 + ci * 4;
+        for (let i = 0; i <= count; i++) {
+          const t = i / count;
+          const mt = 1 - t;
+          const x = mt * mt * x0 + 2 * mt * t * cx + t * t * x1;
+          const y = mt * mt * y0 + 2 * mt * t * cy + t * t * y1;
+          const c = colors[bulbIdx % colors.length];
+
+          const glow = document.createElementNS(ns, 'circle');
+          glow.setAttribute('cx', x.toFixed(1));
+          glow.setAttribute('cy', y.toFixed(1));
+          glow.setAttribute('r', '10');
+          glow.setAttribute('fill', c);
+          glow.setAttribute('opacity', '0.28');
+          svg.appendChild(glow);
+
+          const bulb = document.createElementNS(ns, 'circle');
+          bulb.setAttribute('class', 'bulb');
+          bulb.setAttribute('cx', x.toFixed(1));
+          bulb.setAttribute('cy', y.toFixed(1));
+          bulb.setAttribute('r', '4.2');
+          bulb.setAttribute('fill', c);
+          bulb.style.setProperty('--dur', (1.4 + (bulbIdx % 7) * 0.25).toFixed(2) + 's');
+          bulb.style.setProperty('--delay', ((bulbIdx % 9) * -0.35).toFixed(2) + 's');
+          svg.appendChild(bulb);
+          bulbIdx++;
+        }
+      });
+    }
+
+    function playChime() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const notes = [523.25, 659.25, 783.99, 987.77, 1046.5, 1318.5];
+        notes.forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = freq;
+          const start = ctx.currentTime + i * 0.085;
+          gain.gain.setValueAtTime(0.0001, start);
+          gain.gain.exponentialRampToValueAtTime(0.09, start + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.85);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(start);
+          osc.stop(start + 0.9);
+        });
+      } catch {}
+    }
+
+    function setLightsUI(lit, chime) {
+      isLit = lit;
+      $('stage').classList.toggle('lit', lit);
+      $('lightsBtn').classList.toggle('active', lit);
+      $('lightsBtn').textContent = lit ? '🌟 Ялинка горить!' : '✨ Запалити';
+      if (chime) playChime();
+    }
+
+    // -------- Spotlight --------
+    function openSpotlight(id) {
+      const o = ornaments.find(x => x.id === id);
+      if (!o) return;
+      activeSpotId = o.id;
+      $('spotImg').src = o.dataUrl;
+      $('spotBall').style.borderColor = o.color;
+      $('spotBall').style.boxShadow = `0 0 42px ${o.color}`;
+      $('spotName').textContent = o.name;
+      $('spotName').style.color = o.color;
+      $('spotWish').textContent = o.wish || '';
+      $('spotlight').classList.remove('hidden');
+    }
+
+    function closeSpotlight() {
+      activeSpotId = null;
+      $('spotlight').classList.add('hidden');
+    }
+
+    function pickRandom() {
+      if (!ornaments.length) return;
+      const pool = ornaments.length > 1
+        ? ornaments.filter(o => o.id !== activeSpotId)
+        : ornaments;
+      const chosen = pool[Math.floor(Math.random() * pool.length)];
+      openSpotlight(chosen.id);
+    }
+
+    // -------- Кнопки керування --------
+    $('lightsBtn').onclick = () => {
+      if (!currentCode) return;
+      socket.emit('tree:toggleLights', { lit: !isLit });
+    };
+    $('randomBtn').onclick = pickRandom;
+    $('qrBtn').onclick = () => $('stage').classList.toggle('hide-qr');
+    $('clearBtn').onclick = () => $('clearModal').classList.remove('hidden');
+    $('clearCancel').onclick = () => $('clearModal').classList.add('hidden');
+    $('clearConfirm').onclick = () => {
+      $('clearModal').classList.add('hidden');
+      socket.emit('tree:clearAll');
+    };
+    $('spotClose').onclick = closeSpotlight;
+    $('spotNext').onclick = pickRandom;
+    $('spotDel').onclick = () => {
+      if (!activeSpotId) return;
+      socket.emit('tree:removeOrnament', { ornamentId: activeSpotId });
+      closeSpotlight();
+    };
+    $('spotlight').addEventListener('click', e => {
+      if (e.target === $('spotlight')) closeSpotlight();
+    });
+    $('clearModal').addEventListener('click', e => {
+      if (e.target === $('clearModal')) $('clearModal').classList.add('hidden');
+    });
+
+    function hostMsg(type) {
+      if (window.parent !== window) window.parent.postMessage(type, '*');
+      else if (type === 'tunnel:back') location.href = '/';
+      else if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+      else document.exitFullscreen?.().catch(() => {});
+    }
+    $('fsBtn').onclick = () => hostMsg('tunnel:fullscreen');
+    $('backBtn').onclick = () => hostMsg('tunnel:back');
+
+    document.addEventListener('keydown', e => {
+      if (!$('authModal').classList.contains('hidden')) return;
+      if (e.key === 'Escape') {
+        closeSpotlight();
+        $('clearModal').classList.add('hidden');
+      } else if (e.key === ' ' && $('clearModal').classList.contains('hidden')) {
+        e.preventDefault();
+        pickRandom();
+      } else if (e.key.toLowerCase() === 'h') {
+        $('stage').classList.toggle('hide-ui');
+      }
+    });
+
+    // -------- Легкий снігопад --------
+    function initSnow() {
+      const canvas = $('snowCanvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = 1600;
+      canvas.height = 900;
+      const flakes = Array.from({ length: 65 }, () => ({
+        x: Math.random() * 1600,
+        y: Math.random() * 900,
+        r: 1.4 + Math.random() * 3.0,
+        vy: 0.45 + Math.random() * 0.9,
+        vx: -0.35 + Math.random() * 0.7,
+        o: 0.3 + Math.random() * 0.6
+      }));
+
+      function tick() {
+        ctx.clearRect(0, 0, 1600, 900);
+        flakes.forEach(f => {
+          f.y += f.vy;
+          f.x += f.vx + Math.sin(f.y * 0.012) * 0.28;
+          if (f.y > 905) { f.y = -5; f.x = Math.random() * 1600; }
+          if (f.x < -5) f.x = 1605;
+          if (f.x > 1605) f.x = -5;
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(255,255,255,${f.o})`;
+          ctx.fill();
+        });
+        requestAnimationFrame(tick);
+      }
+      tick();
+    }
+
+    buildGarlands();
+    initSnow();
+  </script>
+</body>
+</html>

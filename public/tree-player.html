@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Прикрась ялинку!</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      min-height: 100vh;
+      color: #fff;
+      background: radial-gradient(circle at 50% 0%, #102a5c, #040d21 65%, #020617);
+      padding: 16px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+    }
+    .card {
+      width: 100%; max-width: 420px;
+      background: rgba(8, 19, 44, 0.88);
+      border: 1.5px solid rgba(255, 215, 90, 0.42);
+      border-radius: 24px;
+      padding: 20px;
+      text-align: center;
+      box-shadow: 0 18px 48px rgba(0,0,0,0.55);
+    }
+    .hidden { display: none !important; }
+    h1 { font-size: 1.55rem; color: #ffd75a; margin-bottom: 6px; }
+    .sub { font-size: 0.9rem; color: #cbd5e1; margin-bottom: 14px; }
+    .pill {
+      display: inline-block;
+      margin-bottom: 12px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(0, 243, 255, 0.14);
+      border: 1px solid rgba(0, 243, 255, 0.4);
+      color: #7df9ff;
+      font-weight: 800; font-size: 0.85rem;
+    }
+
+    /* Прев'ю скляної кульки */
+    .bauble-wrap {
+      position: relative;
+      width: 146px; height: 158px;
+      margin: 4px auto 14px;
+      padding-top: 12px;
+    }
+    .bauble-cap {
+      position: absolute;
+      left: 50%; top: 0;
+      width: 34px; height: 20px;
+      transform: translateX(-50%);
+      border-radius: 7px 7px 4px 4px;
+      background: linear-gradient(90deg, #b88a1e, #ffe999, #a67814);
+      z-index: 2;
+    }
+    .bauble {
+      width: 146px; height: 146px;
+      border-radius: 50%;
+      border: 5px solid #ffd75a;
+      background: #0d1d40;
+      overflow: hidden;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 0 26px rgba(255, 215, 90, 0.45);
+      position: relative;
+      margin: 0 auto;
+    }
+    .bauble::after {
+      content: '';
+      position: absolute; inset: 0;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 24%, rgba(255,255,255,0.42) 0%, transparent 40%);
+      pointer-events: none;
+    }
+    .bauble img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .bauble .placeholder { font-size: 3.4rem; opacity: 0.85; }
+
+    .photo-btns {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+      margin-bottom: 12px;
+    }
+    .btn {
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      border: 0; border-radius: 14px;
+      padding: 13px 10px;
+      font-weight: 900; font-size: 0.96rem;
+      cursor: pointer; width: 100%;
+      touch-action: manipulation;
+    }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-gold { background: linear-gradient(90deg, #f59e0b, #ffd75a); color: #1c1200; }
+    .btn-glass { background: rgba(255,255,255,0.12); color: #fff; border: 1px solid rgba(255,255,255,0.22); }
+
+    .row { display: grid; grid-template-columns: 1fr 100px; gap: 8px; margin-bottom: 10px; }
+    input[type="text"], input[type="tel"] {
+      width: 100%; padding: 12px 13px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 215, 90, 0.35);
+      background: rgba(255,255,255,0.08);
+      color: #fff; font-size: 1rem; outline: none;
+      text-align: center;
+    }
+    input::placeholder { color: rgba(226,232,240,0.55); }
+    .swatches {
+      display: flex; justify-content: center; gap: 10px;
+      margin: 12px 0 14px;
+    }
+    .swatch {
+      width: 34px; height: 34px;
+      border-radius: 50%;
+      border: 3px solid transparent;
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+    .swatch.active { transform: scale(1.18); border-color: #fff; box-shadow: 0 0 12px currentColor; }
+
+    .msg {
+      min-height: 22px; margin-top: 10px;
+      font-size: 0.9rem; font-weight: 700;
+      color: #ff7b93;
+    }
+    .msg.ok { color: #69f0ae; }
+    .done-wish { font-size: 1.02rem; color: #e2e8f0; margin: 6px 0 14px; min-height: 22px; }
+  </style>
+</head>
+<body>
+  <section id="uploadCard" class="card">
+    <h1>🎄 Прикрась ялинку!</h1>
+    <div id="countBadge" class="pill">На ялинці: 0 / 150</div>
+
+    <div class="bauble-wrap">
+      <div class="bauble-cap"></div>
+      <div id="previewBall" class="bauble">
+        <img id="previewImg" class="hidden" alt="">
+        <span id="previewPlaceholder" class="placeholder">📸</span>
+      </div>
+    </div>
+
+    <div class="photo-btns">
+      <label class="btn btn-gold">
+        📷 Селфі
+        <input id="camInput" type="file" accept="image/*" capture="user" hidden>
+      </label>
+      <label class="btn btn-glass">
+        🖼 Галерея
+        <input id="galInput" type="file" accept="image/*" hidden>
+      </label>
+    </div>
+
+    <div class="row">
+      <input id="nameInput" type="text" maxlength="12" placeholder="Твій нік (до 12)" autocomplete="off">
+      <input id="codeInput" type="tel" maxlength="4" inputmode="numeric" placeholder="Код" autocomplete="off">
+    </div>
+    <input id="wishInput" type="text" maxlength="45" placeholder="Побажання (необов’язково)" autocomplete="off">
+
+    <div id="swatches" class="swatches"></div>
+
+    <button id="submitBtn" class="btn btn-gold" style="padding:14px;font-size:1.05rem;">✨ Повісити на ялинку</button>
+    <div id="statusMsg" class="msg"></div>
+  </section>
+
+  <section id="doneCard" class="card hidden">
+    <h1>✨ Готово!</h1>
+    <p class="sub">Шукай свою кульку на великому екрані</p>
+    <div class="bauble-wrap" style="width:168px;height:180px;">
+      <div class="bauble-cap"></div>
+      <div id="doneBall" class="bauble" style="width:168px;height:168px;">
+        <img id="doneImg" src="" alt="">
+      </div>
+    </div>
+    <div id="doneName" style="font-size:1.4rem;font-weight:900;color:#ffd75a;"></div>
+    <div id="doneWish" class="done-wish"></div>
+    <div id="doneCount" class="pill">На ялинці: 0 / 150</div>
+    <button id="editBtn" class="btn btn-glass" style="margin-top:8px;">🔄 Змінити фото або підпис</button>
+    <div id="doneMsg" class="msg ok"></div>
+  </section>
+
+  <canvas id="cropCanvas" class="hidden"></canvas>
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    const $ = id => document.getElementById(id);
+
+    const COLORS = ['#ffd75a', '#ff3b5c', '#2de38b', '#00f3ff', '#e2f1ff', '#ff4fd8'];
+    const TOKEN_KEY = 'tree_player_token';
+    const NAME_KEY = 'tree_player_name';
+
+    let playerToken = localStorage.getItem(TOKEN_KEY) || '';
+    if (!playerToken) {
+      playerToken = (crypto.randomUUID ? crypto.randomUUID() : `p-${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`);
+      localStorage.setItem(TOKEN_KEY, playerToken);
+    }
+
+    let selectedColor = COLORS[0];
+    let currentDataUrl = '';
+    let maxOrnaments = 150;
+    let joinedCode = '';
+
+    const urlCode = new URLSearchParams(location.search).get('code');
+    if (urlCode) $('codeInput').value = urlCode.trim().slice(0, 4);
+    $('nameInput').value = localStorage.getItem(NAME_KEY) || '';
+
+    // Кольори кульки
+    COLORS.forEach((c, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = idx === 0 ? 'swatch active' : 'swatch';
+      btn.style.background = c;
+      btn.style.color = c;
+      btn.onclick = () => selectColor(c);
+      $('swatches').appendChild(btn);
+    });
+
+    function selectColor(c) {
+      selectedColor = c;
+      document.querySelectorAll('.swatch').forEach((el, i) => {
+        el.classList.toggle('active', COLORS[i] === c);
+      });
+      $('previewBall').style.borderColor = c;
+      $('previewBall').style.boxShadow = `0 0 26px ${c}`;
+    }
+
+    function setMsg(text, ok = false) {
+      $('statusMsg').textContent = text || '';
+      $('statusMsg').classList.toggle('ok', ok);
+    }
+
+    function updateStats(count, max) {
+      if (max) maxOrnaments = max;
+      const txt = `На ялинці: ${count} / ${maxOrnaments}`;
+      $('countBadge').textContent = txt;
+      $('doneCount').textContent = txt;
+    }
+
+    function showDone(o, note = '') {
+      $('doneImg').src = o.dataUrl;
+      $('doneBall').style.borderColor = o.color;
+      $('doneBall').style.boxShadow = `0 0 30px ${o.color}`;
+      $('doneName').textContent = o.name;
+      $('doneName').style.color = o.color;
+      $('doneWish').textContent = o.wish || '';
+      $('doneMsg').textContent = note;
+      $('uploadCard').classList.add('hidden');
+      $('doneCard').classList.remove('hidden');
+    }
+
+    function tryJoin() {
+      const code = $('codeInput').value.trim();
+      if (code.length === 4 && code !== joinedCode) {
+        socket.emit('tree:join', { code, playerToken });
+      }
+    }
+
+    socket.on('connect', () => {
+      joinedCode = '';
+      tryJoin();
+    });
+    $('codeInput').addEventListener('input', () => {
+      $('codeInput').value = $('codeInput').value.replace(/\D/g, '').slice(0, 4);
+      tryJoin();
+    });
+
+    socket.on('tree:joined', data => {
+      joinedCode = data.code;
+      updateStats(data.count, data.max);
+      if (data.myOrnament) {
+        currentDataUrl = data.myOrnament.dataUrl;
+        $('nameInput').value = data.myOrnament.name;
+        $('wishInput').value = data.myOrnament.wish || '';
+        selectColor(data.myOrnament.color);
+        $('previewImg').src = currentDataUrl;
+        $('previewImg').classList.remove('hidden');
+        $('previewPlaceholder').classList.add('hidden');
+        showDone(data.myOrnament);
+      }
+    });
+
+    socket.on('tree:stats', ({ count, max }) => updateStats(count, max));
+
+    socket.on('tree:uploaded', ({ ornament, playerToken: savedTok, replaced }) => {
+      if (savedTok) {
+        playerToken = savedTok;
+        localStorage.setItem(TOKEN_KEY, savedTok);
+      }
+      $('submitBtn').disabled = false;
+      $('submitBtn').textContent = '✨ Повісити на ялинку';
+      setMsg('');
+      navigator.vibrate?.(35);
+      showDone(ornament, replaced ? 'Кульку оновлено!' : 'Успішно додано!');
+    });
+
+    socket.on('tree:removed', () => {
+      currentDataUrl = '';
+      $('previewImg').classList.add('hidden');
+      $('previewPlaceholder').classList.remove('hidden');
+      $('doneCard').classList.add('hidden');
+      $('uploadCard').classList.remove('hidden');
+      setMsg('Кульку прибрано з ялинки — можеш обрати інше фото.');
+    });
+
+    socket.on('tree:cleared', () => {
+      currentDataUrl = '';
+      $('previewImg').classList.add('hidden');
+      $('previewPlaceholder').classList.remove('hidden');
+      $('doneCard').classList.add('hidden');
+      $('uploadCard').classList.remove('hidden');
+      setMsg('Ялинку очищено — можна вішати нове фото!', true);
+    });
+
+    socket.on('tree:error', e => {
+      $('submitBtn').disabled = false;
+      $('submitBtn').textContent = '✨ Повісити на ялинку';
+      setMsg(e?.message || 'Сталася помилка.');
+    });
+
+    // Обрізка по центру в квадрат 256×256 і стиснення до JPEG (~15–30 КБ)
+    function compressSquare(file) {
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const side = Math.min(img.width, img.height);
+            const sx = (img.width - side) / 2;
+            const sy = (img.height - side) / 2;
+            const canvas = $('cropCanvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, sx, sy, side, side, 0, 0, 256, 256);
+
+            let dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+            if (dataUrl.length > 130000) {
+              dataUrl = canvas.toDataURL('image/jpeg', 0.54);
+            }
+            resolve(dataUrl);
+          } catch (err) {
+            reject(err);
+          } finally {
+            URL.revokeObjectURL(url);
+          }
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          reject(new Error('Не вдалося прочитати це фото.'));
+        };
+        img.src = url;
+      });
+    }
+
+    async function handleFileInput(input) {
+      const file = input.files?.[0];
+      input.value = '';
+      if (!file) return;
+      setMsg('Обробляю фото...', true);
+      try {
+        currentDataUrl = await compressSquare(file);
+        $('previewImg').src = currentDataUrl;
+        $('previewImg').classList.remove('hidden');
+        $('previewPlaceholder').classList.add('hidden');
+        setMsg('');
+      } catch (err) {
+        setMsg(err?.message || 'Помилка обробки фото.');
+      }
+    }
+
+    $('camInput').onchange = () => handleFileInput($('camInput'));
+    $('galInput').onchange = () => handleFileInput($('galInput'));
+
+    $('submitBtn').onclick = () => {
+      const name = $('nameInput').value.trim().slice(0, 12);
+      const code = $('codeInput').value.trim();
+      const wish = $('wishInput').value.trim().slice(0, 45);
+      if (code.length !== 4) return setMsg('Введи 4-значний код кімнати.');
+      if (!name) return setMsg('Введи свій нік.');
+      if (!currentDataUrl) return setMsg('Спершу обери або зроби фото!');
+
+      localStorage.setItem(NAME_KEY, name);
+      $('submitBtn').disabled = true;
+      $('submitBtn').textContent = 'Відправляю...';
+      setMsg('');
+      socket.emit('tree:upload', {
+        code,
+        name,
+        wish,
+        color: selectedColor,
+        dataUrl: currentDataUrl,
+        playerToken
+      });
+    };
+
+    $('editBtn').onclick = () => {
+      $('doneCard').classList.add('hidden');
+      $('uploadCard').classList.remove('hidden');
+      setMsg('');
+    };
+  </script>
+</body>
+</html>
