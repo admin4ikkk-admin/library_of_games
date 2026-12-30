@@ -54,6 +54,10 @@ module.exports = function registerSnowball(io) {
       clearInterval(room.tickTimer);
       room.tickTimer = null;
     }
+    if (room.countsTimer) {
+      clearTimeout(room.countsTimer);
+      room.countsTimer = null;
+    }
   }
 
   function cleanupRoom(code) {
@@ -61,7 +65,6 @@ module.exports = function registerSnowball(io) {
     if (!room) return;
     clearTimers(room);
     if (room.cleanupTimer) clearTimeout(room.cleanupTimer);
-    if (room.countsTimer) clearTimeout(room.countsTimer);
     delete rooms[code];
   }
 
@@ -187,7 +190,6 @@ module.exports = function registerSnowball(io) {
         return;
       }
 
-      // Легкі оновлення HP на телефони (раз на 300 мс)
       if (room.tickCount % 3 === 0) {
         io.to(room.code).emit('snowball:hp', {
           santaHp: Math.max(0, room.santaHp),
@@ -327,9 +329,25 @@ module.exports = function registerSnowball(io) {
       room.phase = 'lobby';
       room.players.clear();
       resetBattleStats(room);
+
+      // Повертаємо всіх гравців до вибору команди, а ведучому повністю скидаємо арену
       io.to(room.code).emit('snowball:reset', {
-        message: 'Команди очищено — обери сторону знову!'
+        message: 'Команди очищено — обери сторону знову!',
+        santaHp: MAX_HP,
+        queenHp: MAX_HP,
+        santaCount: 0,
+        queenCount: 0
       });
+      if (room.hostId) {
+        io.to(room.hostId).emit('snowball:backLobby', {
+          phase: 'lobby',
+          reset: true,
+          santaHp: MAX_HP,
+          queenHp: MAX_HP,
+          santaCount: 0,
+          queenCount: 0
+        });
+      }
       io.to(room.code).emit('snowball:counts', { santaCount: 0, queenCount: 0 });
     });
 
@@ -348,7 +366,6 @@ module.exports = function registerSnowball(io) {
       if (player) {
         player.socketId = socket.id;
         player.connected = true;
-        // У лобі або після фіналу дозволяємо зміну команди перескануванням іншого QR
         if ((room.phase === 'lobby' || room.phase === 'finished') && (team === 'santa' || team === 'queen')) {
           player.team = team;
         }

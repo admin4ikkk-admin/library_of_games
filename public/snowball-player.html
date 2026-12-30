@@ -332,7 +332,7 @@
 <body>
   <div class="bg-layer"></div>
 
-  <!-- 1. Резервний екран вводу коду (якщо відкрили без QR) -->
+  <!-- 1. Резервний екран вводу коду / повторного вибору команди -->
   <section id="joinScreen" class="screen">
     <div class="card">
       <div class="crest">⛄</div>
@@ -427,6 +427,11 @@
       });
     }
 
+    function clearTeamTheme() {
+      document.body.classList.remove('team-santa', 'team-queen');
+      $('themeMeta').setAttribute('content', '#040d21');
+    }
+
     function applyTeamTheme(team) {
       myTeam = team === 'queen' ? 'queen' : 'santa';
       document.body.classList.toggle('team-santa', myTeam === 'santa');
@@ -489,6 +494,12 @@
       pendingBatch = 0;
     }
 
+    function clearBatchLoop() {
+      clearInterval(flushTimer);
+      flushTimer = null;
+      pendingBatch = 0;
+    }
+
     function spawnTapPop(x, y) {
       const el = document.createElement('div');
       el.className = 'tap-pop';
@@ -543,10 +554,11 @@
     });
 
     socket.on('snowball:countdown', ({ count }) => {
-      stopBatchLoop();
+      clearBatchLoop();
       phase = 'countdown';
       localThrows = 0;
       $('localThrows').textContent = '0';
+      updateHp(100, 100);
       const el = $('bigCount');
       el.style.animation = 'none';
       el.offsetHeight;
@@ -595,7 +607,7 @@
     });
 
     socket.on('snowball:backLobby', data => {
-      stopBatchLoop();
+      clearBatchLoop();
       phase = 'lobby';
       localThrows = 0;
       $('localThrows').textContent = '0';
@@ -605,9 +617,14 @@
     });
 
     socket.on('snowball:reset', data => {
-      stopBatchLoop();
+      clearBatchLoop();
       phase = 'join';
+      myTeam = '';
       localThrows = 0;
+      $('localThrows').textContent = '0';
+      updateHp(100, 100);
+      clearTeamTheme();
+      $('codeInput').value = roomCode;
       $('joinErr').textContent = data?.message || 'Обери команду знову!';
       showScreen('joinScreen');
     });
@@ -631,7 +648,7 @@
     $('switchLobbyBtn').onclick = () => socket.emit('snowball:switchTeam', {});
     $('switchFinishBtn').onclick = () => socket.emit('snowball:switchTeam', {});
 
-    // Мультитач тапи по сніжці (без затримки й без зуму на iPhone)
+    // Мультитач тапи по сніжці
     const sbBtn = $('snowballBtn');
     sbBtn.addEventListener('pointerdown', e => {
       if (phase !== 'playing') return;

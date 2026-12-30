@@ -62,7 +62,6 @@
       z-index: 3;
       pointer-events: none;
       container-type: inline-size;
-      transition: transform 0.06s linear;
     }
 
     /* Промені переможця */
@@ -77,7 +76,7 @@
       opacity: 0;
       z-index: 1;
       mix-blend-mode: screen;
-      transition: opacity 0.6s ease;
+      transition: opacity 0.45s ease;
     }
     .win-rays.santa {
       left: 21%;
@@ -105,7 +104,7 @@
       justify-content: center;
       z-index: 3;
       transform-origin: 50% 94%;
-      transition: filter 0.4s ease, transform 0.5s cubic-bezier(.22,1,.36,1);
+      transition: transform 0.5s cubic-bezier(.22,1,.36,1);
     }
     .char-actor.santa { left: 7.5%; }
     .char-actor.queen { right: 7.5%; }
@@ -118,14 +117,14 @@
       bottom: 1.5%;
       left: 50%;
       transform: translateX(-50%);
-      width: 68%;
-      height: 8%;
+      width: 72%;
+      height: 9%;
       border-radius: 50%;
       background: radial-gradient(ellipse at center, rgba(10, 22, 48, 0.52) 0%, rgba(10, 22, 48, 0.14) 55%, transparent 78%);
       z-index: 1;
     }
 
-    /* Аура / магічний щит навколо персонажа (тріскається на 50% HP) */
+    /* Магічний щит (тріскається на 50% HP) */
     .char-shield {
       position: absolute;
       left: 50%;
@@ -147,7 +146,7 @@
       box-shadow: inset 0 0 2.2cqw rgba(125, 249, 255, 0.42), 0 0 2cqw rgba(56, 189, 248, 0.38);
       border: 2px solid rgba(125, 249, 255, 0.45);
     }
-    body.phase-playing .char-actor:not(.shield-broken):not(.ko) .char-shield {
+    body.phase-playing .char-actor:not(.shield-broken):not(.buried) .char-shield {
       opacity: 0.72;
       animation: shieldBreath 2.2s ease-in-out infinite alternate;
     }
@@ -165,7 +164,7 @@
       border: 0.5cqw solid #fff;
       opacity: 0;
       pointer-events: none;
-      z-index: 6;
+      z-index: 8;
     }
     .shield-flash.pop {
       animation: shieldBreak 0.65s ease-out forwards;
@@ -175,7 +174,7 @@
       100% { opacity: 0; transform: translate(-50%, -50%) scale(2.1); border-width: 0.08cqw; }
     }
 
-    /* Внутрішній спрайт (завжди дзеркальний scaleX(-1), щоб дивитись на суперника) */
+    /* Спрайт + шар снігових слідів точно по контуру персонажа */
     .char-idle {
       position: relative;
       height: 100%;
@@ -184,6 +183,7 @@
       align-items: flex-end;
       justify-content: center;
       z-index: 3;
+      opacity: 1;
       transform-origin: 50% 96%;
       animation: charIdle 3s ease-in-out infinite alternate;
     }
@@ -201,30 +201,85 @@
       justify-content: center;
       transform-origin: 50% 96%;
     }
-    .char-sprite {
+    .sprite-box {
+      position: relative;
       height: 100%;
-      width: auto;
       max-width: 100%;
-      object-fit: contain;
-      object-position: bottom center;
+      aspect-ratio: 3 / 4;
+      flex-shrink: 0;
+    }
+    .char-sprite,
+    .char-snow-overlay {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
       transform: scaleX(-1);
+      pointer-events: none;
+    }
+    .char-sprite {
       opacity: 0;
-      transition: opacity 0.35s ease, filter 0.12s ease;
+      transition: opacity 0.35s ease, filter 0.14s ease;
       filter: drop-shadow(0 0.7cqw 1.1cqw rgba(0, 0, 0, 0.55));
     }
     .char-sprite.ready { opacity: 1; }
+    .char-snow-overlay { z-index: 2; }
 
-    /* Реакції на кидок, влучання, низьке HP і фінал */
+    /* Поступова купка снігу під ногами (накриває підошви, взуття і низ одягу) */
+    .char-foot-snow {
+      position: absolute;
+      left: 50%;
+      bottom: -1.5%;
+      width: 108%;
+      height: 40%;
+      z-index: 4;
+      pointer-events: none;
+      opacity: 0;
+      transform-origin: 50% 100%;
+      transform: translateX(-50%) scaleY(var(--snow-bank, 0));
+      transition: transform 0.25s ease-out, opacity 0.25s ease;
+    }
+    .char-foot-snow svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      overflow: visible;
+      filter: drop-shadow(0 0.35cqw 0.6cqw rgba(15, 35, 70, 0.28));
+    }
+
+    /* Фінальний великий сугроб — з'являється трохи швидше, ніж ховається переможений */
+    .char-burial-drift {
+      position: absolute;
+      left: 50%;
+      bottom: -2.5%;
+      width: 122%;
+      height: 82%;
+      z-index: 6;
+      pointer-events: none;
+      opacity: 0;
+      transform-origin: 50% 96%;
+      transform: translateX(-50%) scale(0.32, 0.14);
+    }
+    .char-burial-drift svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      overflow: visible;
+      filter: drop-shadow(0 0.65cqw 1.25cqw rgba(8, 22, 52, 0.5));
+    }
+
+    /* Реакції на кидок, влучання, замерзання */
     .char-actor.santa .char-recoil.throw { animation: throwRight 0.2s ease-out; }
     .char-actor.queen .char-recoil.throw { animation: throwLeft 0.2s ease-out; }
     @keyframes throwRight {
       0%   { transform: translateX(0) rotate(0deg); }
-      40%  { transform: translateX(1.3cqw) rotate(4deg); }
+      40%  { transform: translateX(1.25cqw) rotate(3.8deg); }
       100% { transform: translateX(0) rotate(0deg); }
     }
     @keyframes throwLeft {
       0%   { transform: translateX(0) rotate(0deg); }
-      40%  { transform: translateX(-1.3cqw) rotate(-4deg); }
+      40%  { transform: translateX(-1.25cqw) rotate(-3.8deg); }
       100% { transform: translateX(0) rotate(0deg); }
     }
 
@@ -232,33 +287,51 @@
     .char-actor.queen .char-recoil.hit { animation: hitRight 0.18s ease-out; }
     @keyframes hitLeft {
       0%   { transform: translateX(0) rotate(0deg); }
-      35%  { transform: translateX(-1.1cqw) rotate(-5deg) scale(0.96); }
+      35%  { transform: translateX(-1.05cqw) rotate(-4.5deg) scale(0.96); }
       100% { transform: translateX(0) rotate(0deg) scale(1); }
     }
     @keyframes hitRight {
       0%   { transform: translateX(0) rotate(0deg); }
-      35%  { transform: translateX(1.1cqw) rotate(5deg) scale(0.96); }
+      35%  { transform: translateX(1.05cqw) rotate(4.5deg) scale(0.96); }
       100% { transform: translateX(0) rotate(0deg) scale(1); }
     }
     .char-recoil.hit .char-sprite {
-      filter: brightness(1.65) drop-shadow(0 0 1.4cqw rgba(255, 255, 255, 0.9));
+      filter: brightness(1.58) drop-shadow(0 0 1.4cqw rgba(255, 255, 255, 0.9));
     }
-
     .char-actor.frosty .char-sprite {
-      filter: saturate(0.75) brightness(1.06) drop-shadow(0 0 1cqw rgba(186, 230, 253, 0.65));
+      filter: saturate(0.78) brightness(1.05) drop-shadow(0 0 1cqw rgba(186, 230, 253, 0.65));
     }
 
-    .char-actor.ko .char-idle { animation: none; }
-    .char-actor.santa.ko .char-recoil {
-      transform: translate(-1.8cqw, 4.5cqw) rotate(-52deg) scale(0.88);
-      transition: transform 0.65s cubic-bezier(.22,1,.36,1);
+    /* Поразка: персонаж швидко ховається в сугроб, який виростає поверх нього */
+    .char-actor.buried .char-idle {
+      animation: none;
+      opacity: 0;
+      transform: translateY(18%) scale(0.76);
+      transition: opacity 0.2s ease 0.05s, transform 0.28s ease-in;
     }
-    .char-actor.queen.ko .char-recoil {
-      transform: translate(1.8cqw, 4.5cqw) rotate(52deg) scale(0.88);
-      transition: transform 0.65s cubic-bezier(.22,1,.36,1);
+    .char-actor.buried .char-foot-snow {
+      opacity: 0 !important;
+      transition: opacity 0.15s ease;
     }
-    .char-actor.ko .char-sprite {
-      filter: grayscale(0.45) brightness(0.72) drop-shadow(0 0.6cqw 1cqw rgba(0, 0, 0, 0.6));
+    .char-actor.buried .char-shadow {
+      transform: translateX(-50%) scaleX(1.22);
+      transition: transform 0.3s ease;
+    }
+    .char-actor.buried .char-burial-drift {
+      animation:
+        driftRise 0.34s cubic-bezier(.16, 1.28, .32, 1) forwards,
+        driftWobble 0.45s ease-in-out 0.45s 2;
+    }
+    @keyframes driftRise {
+      0%   { opacity: 0; transform: translateX(-50%) scale(0.32, 0.14); }
+      25%  { opacity: 1; }
+      66%  { opacity: 1; transform: translateX(-50%) scale(1.08, 1.1); }
+      100% { opacity: 1; transform: translateX(-50%) scale(1, 1); }
+    }
+    @keyframes driftWobble {
+      0%, 100% { transform: translateX(-50%) rotate(0deg) scale(1, 1); }
+      30%      { transform: translateX(-50%) rotate(-1.5deg) scale(1.02, 0.97); }
+      70%      { transform: translateX(-50%) rotate(1.3deg) scale(0.99, 1.02); }
     }
 
     .char-actor.winner .char-idle {
@@ -275,7 +348,7 @@
       inset: 0;
       width: 100%;
       height: 100%;
-      z-index: 5;
+      z-index: 7;
       pointer-events: none;
     }
 
@@ -373,7 +446,6 @@
       width: 100%;
       border-radius: 999px;
     }
-    /* Ліва смуга злічується до центру/ліворуч, права — до правого краю */
     .hp-panel.santa .hp-lag, .hp-panel.santa .hp-fill { left: 0; }
     .hp-panel.queen .hp-lag, .hp-panel.queen .hp-fill { right: 0; }
 
@@ -412,7 +484,7 @@
       box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
     }
 
-    /* Два QR-коди у верхніх кутах (кожен веде у свою команду) */
+    /* Два QR-коди у верхніх кутах */
     .qr-card {
       position: fixed;
       top: clamp(10px, 2.2vh, 24px);
@@ -675,8 +747,70 @@
       <div id="santaFlash" class="shield-flash"></div>
       <div class="char-idle">
         <div id="santaRecoil" class="char-recoil">
-          <img id="santaImg" class="char-sprite" alt="Миколайчик">
+          <div id="santaSpriteBox" class="sprite-box">
+            <img id="santaImg" class="char-sprite" alt="Миколайчик">
+            <canvas id="santaSnowCanvas" class="char-snow-overlay"></canvas>
+          </div>
         </div>
+      </div>
+
+      <!-- Поступовий сніговий вал під ногами Миколайчика -->
+      <div id="santaFootSnow" class="char-foot-snow">
+        <svg viewBox="0 0 320 140" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="footGradSanta" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#ffffff"/>
+              <stop offset="52%" stop-color="#e7f1fb"/>
+              <stop offset="86%" stop-color="#bdd2e8"/>
+              <stop offset="100%" stop-color="#a5bed8" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <path d="M-8,140 C10,72 52,54 96,68 C130,36 196,34 228,66 C268,54 304,76 328,140 Z" fill="url(#footGradSanta)"/>
+          <path d="M24,140 C44,90 88,82 126,96 C164,74 214,76 248,96 C276,88 296,108 308,140 Z" fill="#ffffff" opacity="0.65"/>
+        </svg>
+      </div>
+
+      <!-- Фінальний сугроб Миколайчика (з кінчиком червоної шапки й помпоном) -->
+      <div id="santaDrift" class="char-burial-drift">
+        <svg viewBox="0 0 380 300" preserveAspectRatio="xMidYMax meet">
+          <defs>
+            <linearGradient id="driftBackSanta" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#e8f3fc"/>
+              <stop offset="100%" stop-color="#9cb9d8"/>
+            </linearGradient>
+            <linearGradient id="driftMainSanta" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#ffffff"/>
+              <stop offset="48%" stop-color="#e6f1fb"/>
+              <stop offset="84%" stop-color="#adc7e2"/>
+              <stop offset="100%" stop-color="#8da9ca" stop-opacity="0"/>
+            </linearGradient>
+            <linearGradient id="hatRedGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#ef4444"/>
+              <stop offset="65%" stop-color="#c91d2b"/>
+              <stop offset="100%" stop-color="#7f1d1d"/>
+            </linearGradient>
+          </defs>
+          <!-- Кінчик червоної шапки з помпоном зверху -->
+          <g transform="translate(178 16) rotate(14)">
+            <path d="M12,78 C8,40 24,14 58,8 C66,18 68,28 60,40 C52,50 48,66 44,82 Z" fill="url(#hatRedGrad)" stroke="#7a1520" stroke-width="2.5"/>
+            <circle cx="64" cy="30" r="14" fill="#fff" stroke="#cbd5e1" stroke-width="2"/>
+            <circle cx="60" cy="25" r="5" fill="#fff"/>
+          </g>
+          <!-- Задній ярус купки -->
+          <path d="M22,292 C36,192 92,118 168,112 C238,106 300,158 352,292 Z" fill="url(#driftBackSanta)"/>
+          <!-- Основний великий сугроб -->
+          <path d="M4,296 C14,224 44,178 88,162 C112,92 174,68 232,96 C268,114 294,148 310,168 C346,184 368,228 376,296 Z" fill="url(#driftMainSanta)"/>
+          <!-- М'які перепади світла та тіні -->
+          <path d="M68,226 C118,168 182,158 242,196 C270,214 296,242 320,278 C258,282 146,282 68,226 Z" fill="#b4cce6" opacity="0.45"/>
+          <path d="M108,136 C146,98 198,86 238,112 C202,108 158,120 120,154 Z" fill="#ffffff" opacity="0.92"/>
+          <!-- Окремі сніжки біля основи -->
+          <circle cx="52" cy="252" r="17" fill="#eef6fc" stroke="#b8cee5" stroke-width="2"/>
+          <circle cx="46" cy="246" r="6" fill="#fff"/>
+          <circle cx="322" cy="246" r="19" fill="#eef6fc" stroke="#b8cee5" stroke-width="2"/>
+          <circle cx="315" cy="239" r="7" fill="#fff"/>
+          <circle cx="294" cy="264" r="15" fill="#e6f1fb" stroke="#adc7e2" stroke-width="2"/>
+          <circle cx="96" cy="266" r="14" fill="#e6f1fb" stroke="#adc7e2" stroke-width="2"/>
+        </svg>
       </div>
     </div>
 
@@ -687,8 +821,73 @@
       <div id="queenFlash" class="shield-flash"></div>
       <div class="char-idle">
         <div id="queenRecoil" class="char-recoil">
-          <img id="queenImg" class="char-sprite" alt="Снігова Королева">
+          <div id="queenSpriteBox" class="sprite-box">
+            <img id="queenImg" class="char-sprite" alt="Снігова Королева">
+            <canvas id="queenSnowCanvas" class="char-snow-overlay"></canvas>
+          </div>
         </div>
+      </div>
+
+      <!-- Поступовий сніговий вал під ногами Королеви -->
+      <div id="queenFootSnow" class="char-foot-snow">
+        <svg viewBox="0 0 320 140" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="footGradQueen" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#ffffff"/>
+              <stop offset="52%" stop-color="#e3f2fc"/>
+              <stop offset="86%" stop-color="#b4d2ec"/>
+              <stop offset="100%" stop-color="#9abce0" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <path d="M-8,140 C16,74 58,52 102,68 C134,34 198,38 232,68 C272,54 306,76 328,140 Z" fill="url(#footGradQueen)"/>
+          <path d="M18,140 C38,90 88,80 128,96 C168,72 214,76 248,96 C276,90 296,108 308,140 Z" fill="#ffffff" opacity="0.68"/>
+        </svg>
+      </div>
+
+      <!-- Фінальний сугроб Королеви (з кришталевою короною зверху) -->
+      <div id="queenDrift" class="char-burial-drift">
+        <svg viewBox="0 0 380 300" preserveAspectRatio="xMidYMax meet">
+          <defs>
+            <linearGradient id="driftBackQueen" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#e6f4ff"/>
+              <stop offset="100%" stop-color="#93b7db"/>
+            </linearGradient>
+            <linearGradient id="driftMainQueen" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#ffffff"/>
+              <stop offset="48%" stop-color="#e1f0fc"/>
+              <stop offset="84%" stop-color="#a2c4e6"/>
+              <stop offset="100%" stop-color="#83a8cf" stop-opacity="0"/>
+            </linearGradient>
+            <linearGradient id="crownIceGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#e0faff"/>
+              <stop offset="50%" stop-color="#67e8f9"/>
+              <stop offset="100%" stop-color="#0284c7"/>
+            </linearGradient>
+          </defs>
+          <!-- Кришталева корона, що виглядає з вершини сугроба -->
+          <g transform="translate(154 22) rotate(-14)">
+            <polygon points="8,72 0,24 24,46 42,6 60,46 84,22 76,72" fill="url(#crownIceGrad)" stroke="#0369a1" stroke-width="2.5" stroke-linejoin="round"/>
+            <polygon points="24,46 42,14 42,66 16,66" fill="#ffffff" opacity="0.45"/>
+            <circle cx="42" cy="40" r="6" fill="#fff"/>
+            <circle cx="2" cy="24" r="4" fill="#e0faff"/>
+            <circle cx="42" cy="6" r="4.5" fill="#fff"/>
+            <circle cx="84" cy="22" r="4" fill="#e0faff"/>
+          </g>
+          <!-- Задній ярус купки -->
+          <path d="M26,292 C58,162 128,108 208,112 C282,116 336,190 356,292 Z" fill="url(#driftBackQueen)"/>
+          <!-- Основний великий сугроб -->
+          <path d="M4,296 C14,224 44,178 88,162 C120,92 184,70 242,96 C276,112 298,146 314,168 C348,184 368,228 376,296 Z" fill="url(#driftMainQueen)"/>
+          <!-- Тіні й бліки -->
+          <path d="M62,232 C116,172 184,158 244,196 C274,214 300,244 322,278 C254,282 140,282 62,232 Z" fill="#9cc0e3" opacity="0.44"/>
+          <path d="M116,134 C156,96 206,86 244,114 C208,108 162,120 126,154 Z" fill="#ffffff" opacity="0.94"/>
+          <!-- Окремі сніжки біля основи -->
+          <circle cx="58" cy="250" r="18" fill="#eef7ff" stroke="#a6c6e4" stroke-width="2"/>
+          <circle cx="52" cy="244" r="6" fill="#fff"/>
+          <circle cx="326" cy="248" r="17" fill="#eef7ff" stroke="#a6c6e4" stroke-width="2"/>
+          <circle cx="320" cy="242" r="6" fill="#fff"/>
+          <circle cx="288" cy="264" r="14" fill="#e1f0fc" stroke="#a2c4e6" stroke-width="2"/>
+          <circle cx="102" cy="266" r="15" fill="#e1f0fc" stroke="#a2c4e6" stroke-width="2"/>
+        </svg>
       </div>
     </div>
 
@@ -808,7 +1007,7 @@
   <div id="resetModal" class="overlay hidden">
     <div class="modal-card" style="max-width:390px;">
       <h2 style="color:#ffd75a;margin-bottom:10px;">Очистити команди?</h2>
-      <p style="opacity:0.85;margin-bottom:20px;">Усі поточні гравці повернуться до вибору команди. QR-коди й код кімнати залишаться тими самими.</p>
+      <p style="opacity:0.85;margin-bottom:20px;">Усі поточні гравці повернуться до вибору команди. Сцена повністю скинеться, а QR-коди залишаться тими самими.</p>
       <div class="modal-actions">
         <button id="resetCancel" class="m-btn m-ghost">Скасувати</button>
         <button id="resetConfirm" class="m-btn m-red">Так, очистити</button>
@@ -835,6 +1034,46 @@
     let queenShieldBroken = false;
     let winModalTimer = null;
     let goHideTimer = null;
+    let battleGen = 0; // скасовує будь-які старі таймери залпів при скиданні/реванші
+
+    // Стан попіксельної снігової маски та координат рук для обох персонажів
+    const charState = {
+      santa: {
+        cw: 0, ch: 0,
+        maskCanvas: null,
+        snowLayer: null,
+        snowCtx: null,
+        spriteBox: $('santaSpriteBox'),
+        visCanvas: $('santaSnowCanvas'),
+        visCtx: $('santaSnowCanvas').getContext('2d'),
+        footEl: $('santaFootSnow'),
+        crests: [],
+        bodyPts: [],
+        // Дзеркальні координати (scaleX(-1)) як запасний варіант
+        handNorm: { x: 0.182, y: 0.160 },
+        splatsDrawn: 0,
+        crestLevel: 0,
+        lastDrawAt: 0,
+        dirty: false
+      },
+      queen: {
+        cw: 0, ch: 0,
+        maskCanvas: null,
+        snowLayer: null,
+        snowCtx: null,
+        spriteBox: $('queenSpriteBox'),
+        visCanvas: $('queenSnowCanvas'),
+        visCtx: $('queenSnowCanvas').getContext('2d'),
+        footEl: $('queenFootSnow'),
+        crests: [],
+        bodyPts: [],
+        handNorm: { x: 0.855, y: 0.210 },
+        splatsDrawn: 0,
+        crestLevel: 0,
+        lastDrawAt: 0,
+        dirty: false
+      }
+    };
 
     // -------- Безшовний фон під будь-яке вікно --------
     function updateViewportBlend() {
@@ -844,8 +1083,9 @@
       document.body.classList.toggle('tall-blend', ratio < target - 0.02);
     }
 
-    // -------- Автовирізання білого фону з країв (захищає білу бороду, хутро й сніжки) --------
-    function prepareCutout(imgEl, srcUrl) {
+    // -------- Автовирізання білого фону + пошук точної сніжки в руці + точок шапки/плечей --------
+    function prepareCutout(team, imgEl, srcUrl) {
+      const st = charState[team];
       const raw = new Image();
       raw.crossOrigin = 'anonymous';
       raw.onload = () => {
@@ -863,71 +1103,162 @@
           const imgData = ctx.getImageData(0, 0, cw, ch);
           const data = imgData.data;
 
-          // Якщо кути вже прозорі — нічого не ріжемо
+          // Перевіряємо, чи фон уже прозорий
           const cornerAlpha = (x, y) => data[(y * cw + x) * 4 + 3];
           const avgCornerA = (cornerAlpha(0, 0) + cornerAlpha(cw - 1, 0) + cornerAlpha(0, ch - 1) + cornerAlpha(cw - 1, ch - 1)) / 4;
-          if (avgCornerA < 80) {
-            imgEl.src = srcUrl;
-            imgEl.classList.add('ready');
-            return;
-          }
 
-          const total = cw * ch;
-          const visited = new Uint8Array(total);
-          const queue = new Int32Array(total);
-          let head = 0;
-          let tail = 0;
+          if (avgCornerA >= 80) {
+            const total = cw * ch;
+            const visited = new Uint8Array(total);
+            const queue = new Int32Array(total);
+            let head = 0;
+            let tail = 0;
 
-          function isBgPixel(pIdx) {
-            const o = pIdx * 4;
-            const a = data[o + 3];
-            if (a === 0) return true;
-            const r = data[o], g = data[o + 1], b = data[o + 2];
-            const mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
-            const mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
-            return mn >= 230 && (mx - mn) <= 26;
-          }
-
-          function enqueue(x, y) {
-            const p = y * cw + x;
-            if (visited[p] || !isBgPixel(p)) return;
-            visited[p] = 1;
-            queue[tail++] = p;
-          }
-
-          for (let x = 0; x < cw; x++) { enqueue(x, 0); enqueue(x, ch - 1); }
-          for (let y = 0; y < ch; y++) { enqueue(0, y); enqueue(cw - 1, y); }
-
-          while (head < tail) {
-            const p = queue[head++];
-            data[p * 4 + 3] = 0;
-            const x = p % cw;
-            const y = (p - x) / cw;
-            if (x > 0) enqueue(x - 1, y);
-            if (x < cw - 1) enqueue(x + 1, y);
-            if (y > 0) enqueue(x, y - 1);
-            if (y < ch - 1) enqueue(x, y + 1);
-          }
-
-          // Легке приглушення світлого ореолу на межі з вирізаним фоном
-          for (let y = 1; y < ch - 1; y++) {
-            for (let x = 1; x < cw - 1; x++) {
-              const p = y * cw + x;
-              if (visited[p]) continue;
-              const touchesBg = visited[p - 1] || visited[p + 1] || visited[p - cw] || visited[p + cw];
-              if (!touchesBg) continue;
-              const o = p * 4;
+            function isBgPixel(pIdx) {
+              const o = pIdx * 4;
+              const a = data[o + 3];
+              if (a === 0) return true;
               const r = data[o], g = data[o + 1], b = data[o + 2];
-              const mn = Math.min(r, g, b);
+              const mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
+              const mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
+              return mn >= 230 && (mx - mn) <= 26;
+            }
+
+            function enqueue(x, y) {
+              const p = y * cw + x;
+              if (visited[p] || !isBgPixel(p)) return;
+              visited[p] = 1;
+              queue[tail++] = p;
+            }
+
+            for (let x = 0; x < cw; x++) { enqueue(x, 0); enqueue(x, ch - 1); }
+            for (let y = 0; y < ch; y++) { enqueue(0, y); enqueue(cw - 1, y); }
+
+            while (head < tail) {
+              const p = queue[head++];
+              data[p * 4 + 3] = 0;
+              const x = p % cw;
+              const y = (p - x) / cw;
+              if (x > 0) enqueue(x - 1, y);
+              if (x < cw - 1) enqueue(x + 1, y);
+              if (y > 0) enqueue(x, y - 1);
+              if (y < ch - 1) enqueue(x, y + 1);
+            }
+
+            // Легке приглушення світлого ореолу на межі з вирізаним фоном
+            for (let y = 1; y < ch - 1; y++) {
+              for (let x = 1; x < cw - 1; x++) {
+                const p = y * cw + x;
+                if (visited[p]) continue;
+                const touchesBg = visited[p - 1] || visited[p + 1] || visited[p - cw] || visited[p + cw];
+                if (!touchesBg) continue;
+                const o = p * 4;
+                const r = data[o], g = data[o + 1], b = data[o + 2];
+                const mn = Math.min(r, g, b);
+                const mx = Math.max(r, g, b);
+                if (mn > 205 && (mx - mn) < 30) {
+                  const factor = Math.max(0, (242 - mn) / 37);
+                  data[o + 3] = Math.round(data[o + 3] * factor * 0.85);
+                }
+              }
+            }
+
+            ctx.putImageData(imgData, 0, 0);
+          }
+
+          // 1. Межі силуету персонажа
+          let minX = cw, maxX = 0, minY = ch, maxY = 0;
+          for (let y = 0; y < ch; y += 2) {
+            for (let x = 0; x < cw; x += 2) {
+              if (data[(y * cw + x) * 4 + 3] > 180) {
+                if (x < minX) minX = x;
+                if (x > maxX) maxX = x;
+                if (y < minY) minY = y;
+                if (y > maxY) maxY = y;
+              }
+            }
+          }
+          const sW = Math.max(1, maxX - minX);
+          const sH = Math.max(1, maxY - minY);
+
+          // 2. Автоматично знаходимо центр сніжки прямо в піднятій руці (на НЕвіддзеркаленому canvas)
+          const zx0 = team === 'santa' ? Math.floor(minX + sW * 0.77) : minX;
+          const zx1 = team === 'santa' ? maxX : Math.ceil(minX + sW * 0.22);
+          const zy0 = team === 'santa' ? Math.floor(minY + sH * 0.01) : Math.floor(minY + sH * 0.07);
+          const zy1 = team === 'santa' ? Math.ceil(minY + sH * 0.155) : Math.ceil(minY + sH * 0.225);
+
+          let sumX = 0, sumY = 0, hits = 0;
+          for (let y = zy0; y <= zy1; y++) {
+            for (let x = zx0; x <= zx1; x++) {
+              if (x < 0 || x >= cw || y < 0 || y >= ch) continue;
+              const o = (y * cw + x) * 4;
+              const a = data[o + 3];
+              if (a < 210) continue;
+              const r = data[o], g = data[o + 1], b = data[o + 2];
               const mx = Math.max(r, g, b);
-              if (mn > 205 && (mx - mn) < 30) {
-                const factor = Math.max(0, (242 - mn) / 37);
-                data[o + 3] = Math.round(data[o + 3] * factor * 0.85);
+              const mn = Math.min(r, g, b);
+              if (r > 178 && g > 192 && b > 202 && b >= r - 14 && (mx - mn) < 58) {
+                sumX += x;
+                sumY += y;
+                hits++;
+              }
+            }
+          }
+          if (hits >= 25) {
+            const cxNorm = sumX / hits / cw;
+            const cyNorm = sumY / hits / ch;
+            // Обидва зображення мають transform: scaleX(-1), тому дзеркалимо X
+            st.handNorm = { x: 1 - cxNorm, y: cyNorm };
+          }
+
+          // 3. Точки верхньої кромки (шапка/корона, волосся, плечі, рука) під снігові шапки
+          const crests = [];
+          const colStep = Math.max(5, Math.round(cw / 72));
+          for (let x = minX + 4; x < maxX - 4; x += colStep) {
+            let lastY = -999;
+            for (let y = Math.max(8, minY); y < minY + sH * 0.72; y += 2) {
+              const a = data[(y * cw + x) * 4 + 3];
+              if (a > 200) {
+                const aAbove1 = data[(Math.max(0, y - 4) * cw + x) * 4 + 3];
+                const aAbove2 = data[(Math.max(0, y - 8) * cw + x) * 4 + 3];
+                if (aAbove1 < 60 && aAbove2 < 60 && y - lastY > ch * 0.09) {
+                  crests.push({ x, y });
+                  lastY = y;
+                  if (crests.length >= 260) break;
+                }
               }
             }
           }
 
-          ctx.putImageData(imgData, 0, 0);
+          // 4. Випадкові внутрішні точки тіла/одягу для гарантованого поступового засипання снігом
+          const bodyPts = [];
+          let seed = team === 'santa' ? 1337 : 7331;
+          const rand = () => {
+            seed = (seed * 16807) % 2147483647;
+            return (seed - 1) / 2147483646;
+          };
+          for (let attempt = 0; attempt < 900 && bodyPts.length < 90; attempt++) {
+            const x = Math.floor(minX + sW * (0.16 + rand() * 0.68));
+            const y = Math.floor(minY + sH * (0.16 + rand() * 0.72));
+            if (x >= 0 && x < cw && y >= 0 && y < ch && data[(y * cw + x) * 4 + 3] > 215) {
+              bodyPts.push({ x, y });
+            }
+          }
+
+          st.cw = cw;
+          st.ch = ch;
+          st.crests = crests;
+          st.bodyPts = bodyPts;
+          st.spriteBox.style.aspectRatio = `${cw} / ${ch}`;
+          st.visCanvas.width = cw;
+          st.visCanvas.height = ch;
+
+          st.maskCanvas = canvas;
+          st.snowLayer = document.createElement('canvas');
+          st.snowLayer.width = cw;
+          st.snowLayer.height = ch;
+          st.snowCtx = st.snowLayer.getContext('2d');
+
           imgEl.src = canvas.toDataURL('image/png');
           imgEl.classList.add('ready');
         } catch {
@@ -940,6 +1271,163 @@
         imgEl.classList.add('ready');
       };
       raw.src = srcUrl;
+    }
+
+    // -------- Пошарове накопичення снігу на персонажах --------
+    function stampSnowOnChar(team, cx, cy, baseRadius) {
+      const st = charState[team];
+      if (!st.snowCtx) return;
+      const ctx = st.snowCtx;
+      const r = Math.max(5, baseRadius);
+
+      // Легка блакитна тінь знизу, щоб сніг виглядав об’ємно на червоній шубі та бірюзовому пальті
+      ctx.fillStyle = 'rgba(195, 222, 248, 0.88)';
+      ctx.beginPath();
+      ctx.ellipse(cx + 1, cy + r * 0.16, r * 1.05, r * 0.72, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Основна нерівна пляма сніжки
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, r, r * 0.68, (Math.random() - 0.5) * 0.4, 0, Math.PI * 2);
+      ctx.fill();
+
+      for (let i = 0; i < 3; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const dist = r * (0.45 + Math.random() * 0.45);
+        const br = r * (0.28 + Math.random() * 0.34);
+        ctx.beginPath();
+        ctx.arc(cx + Math.cos(a) * dist, cy + Math.sin(a) * dist * 0.75, br, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      st.dirty = true;
+    }
+
+    function applyCrestSnow(team, level) {
+      const st = charState[team];
+      if (!st.snowCtx || !st.crests.length) return;
+      const ctx = st.snowCtx;
+      const capR = Math.max(6, st.cw * (0.016 + level * 0.0085));
+      for (let i = 0; i < st.crests.length; i++) {
+        if ((i + level) % Math.max(1, 4 - Math.min(3, level)) !== 0) continue;
+        const pt = st.crests[i];
+        ctx.fillStyle = 'rgba(210, 232, 252, 0.82)';
+        ctx.beginPath();
+        ctx.ellipse(pt.x, pt.y + capR * 0.35, capR * 1.25, capR * 0.68, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+        ctx.beginPath();
+        ctx.ellipse(pt.x, pt.y + capR * 0.1, capR * 1.15, capR * 0.58, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      st.dirty = true;
+    }
+
+    function syncSnowMask(team, force = false) {
+      const st = charState[team];
+      if (!st.dirty || !st.maskCanvas || !st.snowLayer) return;
+      const now = performance.now();
+      if (!force && now - st.lastDrawAt < 85) return;
+      st.lastDrawAt = now;
+      st.dirty = false;
+
+      const ctx = st.visCtx;
+      ctx.clearRect(0, 0, st.cw, st.ch);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.drawImage(st.maskCanvas, 0, 0);
+      ctx.globalCompositeOperation = 'source-in';
+      ctx.drawImage(st.snowLayer, 0, 0);
+      ctx.globalCompositeOperation = 'source-over';
+    }
+
+    function updateSnowProgression(team, hp) {
+      const st = charState[team];
+      const dmg = Math.max(0, Math.min(1, (100 - hp) / 100));
+
+      // 1. Поступова купка снігу під ногами (починає підійматись майже одразу й перекриває взуття)
+      const bank = dmg <= 0.04 ? 0 : Math.min(1, (dmg - 0.04) / 0.84);
+      st.footEl.style.setProperty('--snow-bank', bank.toFixed(3));
+      st.footEl.style.opacity = bank > 0.01 ? Math.min(1, bank * 2.4).toFixed(2) : '0';
+
+      if (!st.snowLayer) return;
+
+      // 2. Шапки снігу на головному уборі, волоссі й плечах
+      const targetCrest = Math.floor(Math.max(0, (dmg - 0.12) / 0.16));
+      while (st.crestLevel < Math.min(5, targetCrest)) {
+        st.crestLevel++;
+        applyCrestSnow(team, st.crestLevel);
+      }
+
+      // 3. Поступове припорошення тіла, щоб гарантовано видно було на будь-якому HP
+      const targetDust = Math.floor(Math.max(0, (dmg - 0.08) * 32));
+      while (st.splatsDrawn < targetDust && st.bodyPts.length) {
+        const pt = st.bodyPts[st.splatsDrawn % st.bodyPts.length];
+        stampSnowOnChar(team, pt.x, pt.y, st.cw * (0.022 + (st.splatsDrawn % 4) * 0.008));
+        st.splatsDrawn++;
+      }
+
+      syncSnowMask(team, false);
+    }
+
+    function stampHitFromStage(targetTeam, stageX, stageY, isSuper) {
+      const st = charState[targetTeam];
+      if (!st.snowLayer || !st.cw) return;
+      const stageRect = $('stageOverlay').getBoundingClientRect();
+      const boxRect = st.spriteBox.getBoundingClientRect();
+      if (!boxRect.width || !boxRect.height) return;
+
+      const screenX = stageRect.left + (stageX / SW) * stageRect.width;
+      const screenY = stageRect.top + (stageY / SH) * stageRect.height;
+      const nx = (screenX - boxRect.left) / boxRect.width;
+      const ny = (screenY - boxRect.top) / boxRect.height;
+      if (nx < 0 || nx > 1 || ny < 0 || ny > 1) return;
+
+      // Враховуємо scaleX(-1) на .char-snow-overlay
+      const cx = (1 - nx) * st.cw;
+      const cy = ny * st.ch;
+      stampSnowOnChar(targetTeam, cx, cy, st.cw * (isSuper ? 0.048 : 0.029));
+      syncSnowMask(targetTeam, false);
+    }
+
+    function resetSnowVisuals() {
+      ['santa', 'queen'].forEach(team => {
+        const st = charState[team];
+        st.splatsDrawn = 0;
+        st.crestLevel = 0;
+        st.dirty = false;
+        st.lastDrawAt = 0;
+        st.footEl.style.setProperty('--snow-bank', '0');
+        st.footEl.style.opacity = '0';
+        if (st.snowCtx) st.snowCtx.clearRect(0, 0, st.cw, st.ch);
+        if (st.visCtx && st.cw) st.visCtx.clearRect(0, 0, st.cw, st.ch);
+      });
+    }
+
+    // -------- Перерахунок точних координат рук і тіла на 1600x900 полотні --------
+    function rectToStage(rect, stageRect, nx, ny) {
+      return {
+        x: (rect.left + rect.width * nx - stageRect.left) * (SW / Math.max(1, stageRect.width)),
+        y: (rect.top + rect.height * ny - stageRect.top) * (SH / Math.max(1, stageRect.height))
+      };
+    }
+
+    function getHandStagePos(fromTeam) {
+      const stageRect = $('stageOverlay').getBoundingClientRect();
+      const boxRect = charState[fromTeam].spriteBox.getBoundingClientRect();
+      const hn = charState[fromTeam].handNorm;
+      if (!stageRect.width || !boxRect.width) {
+        return fromTeam === 'santa' ? { x: 185, y: 400 } : { x: 1415, y: 420 };
+      }
+      return rectToStage(boxRect, stageRect, hn.x, hn.y);
+    }
+
+    function getTargetStagePos(targetTeam) {
+      const stageRect = $('stageOverlay').getBoundingClientRect();
+      const boxRect = charState[targetTeam].spriteBox.getBoundingClientRect();
+      if (!stageRect.width || !boxRect.width) {
+        return targetTeam === 'queen' ? { x: 1270, y: 550 } : { x: 330, y: 550 };
+      }
+      return rectToStage(boxRect, stageRect, 0.24 + Math.random() * 0.52, 0.14 + Math.random() * 0.68);
     }
 
     // -------- Авторизація --------
@@ -1124,6 +1612,9 @@
       $('queenHpText').textContent = `${Math.ceil(queenHp)}%`;
       $('queenBarOuter').classList.toggle('low', queenHp > 0 && queenHp <= 25);
 
+      updateSnowProgression('santa', santaHp);
+      updateSnowProgression('queen', queenHp);
+
       if (withEffects) {
         if (!santaShieldBroken && santaHp <= 50 && santaHp > 0) {
           santaShieldBroken = true;
@@ -1158,7 +1649,7 @@
       queenShieldBroken = false;
       document.body.classList.remove('win-santa', 'win-queen');
       ['santaActor', 'queenActor'].forEach(id => {
-        $(id).classList.remove('shield-broken', 'frosty', 'ko', 'winner');
+        $(id).classList.remove('shield-broken', 'frosty', 'buried', 'winner');
       });
     }
 
@@ -1187,6 +1678,33 @@
       }
     }
 
+    function resetArenaToLobby(data = {}) {
+      battleGen++;
+      clearTimeout(winModalTimer);
+      clearTimeout(goHideTimer);
+      winModalTimer = null;
+      goHideTimer = null;
+
+      $('winModal').classList.add('hidden');
+      $('resetModal').classList.add('hidden');
+      $('countdownOverlay').classList.add('hidden');
+
+      snowballs.length = 0;
+      puffs.length = 0;
+      shakePower = 0;
+      $('stageOverlay').style.transform = 'translate(-50%, -50%)';
+
+      resetCharacterClasses();
+      resetSnowVisuals();
+      updateHpUI(100, 100, false);
+      if (typeof data.santaCount === 'number' || typeof data.queenCount === 'number') {
+        setCounts(data.santaCount, data.queenCount);
+      }
+      setPhaseUI('lobby');
+      $('centerBadge').textContent = 'VS';
+      document.body.classList.remove('hide-qr');
+    }
+
     function showCountdownPop(text, isGo = false) {
       clearTimeout(goHideTimer);
       $('countdownOverlay').classList.remove('hidden');
@@ -1203,7 +1721,7 @@
       }
     }
 
-    // -------- Canvas: фоновий сніг + летючі сніжки + вибухи --------
+    // -------- Canvas: фоновий сніг + сніжки з рук + вибухи --------
     const fxCanvas = $('fxCanvas');
     const ctx = fxCanvas.getContext('2d');
     const SW = 1600, SH = 900;
@@ -1222,35 +1740,37 @@
 
     function spawnSnowball(fromTeam, countHint = 1) {
       if (snowballs.length > 170) return;
-      const fromSanta = fromTeam === 'santa';
-      const sx = fromSanta ? (250 + Math.random() * 90) : (1260 + Math.random() * 90);
-      const sy = 440 + Math.random() * 120;
-      const tx = fromSanta ? (1160 + Math.random() * 190) : (250 + Math.random() * 190);
-      const ty = 430 + Math.random() * 250;
+      const start = getHandStagePos(fromTeam);
+      const targetTeam = fromTeam === 'santa' ? 'queen' : 'santa';
+      const target = getTargetStagePos(targetTeam);
       const isSuper = countHint >= 6 && Math.random() < 0.25;
       snowballs.push({
         fromTeam,
-        sx, sy, tx, ty,
+        targetTeam,
+        sx: start.x + (Math.random() - 0.5) * 10,
+        sy: start.y + (Math.random() - 0.5) * 10,
+        tx: target.x,
+        ty: target.y,
         t: 0,
         speed: 0.025 + Math.random() * 0.015,
-        arc: 95 + Math.random() * 115,
-        r: isSuper ? 18 : (10 + Math.random() * 5),
+        arc: 120 + Math.random() * 105,
+        r: isSuper ? 18 : (11 + Math.random() * 4.5),
         super: isSuper
       });
     }
 
-    function spawnBurst(x, y, tint, amount = 8) {
-      if (puffs.length > 420) return;
+    function spawnBurst(x, y, tint, amount = 8, power = 1) {
+      if (puffs.length > 480) return;
       for (let i = 0; i < amount; i++) {
         const a = Math.random() * Math.PI * 2;
-        const sp = 2.2 + Math.random() * 6.4;
+        const sp = (2.2 + Math.random() * 6.4) * power;
         puffs.push({
           x, y,
           vx: Math.cos(a) * sp,
-          vy: Math.sin(a) * sp - 1.5,
-          r: 4 + Math.random() * 8,
+          vy: Math.sin(a) * sp - 1.6 * power,
+          r: (4.5 + Math.random() * 8.5) * (power > 1.2 ? 1.45 : 1),
           life: 1,
-          decay: 0.032 + Math.random() * 0.026,
+          decay: (0.032 + Math.random() * 0.026) / (power > 1.2 ? 1.4 : 1),
           tint
         });
       }
@@ -1287,7 +1807,7 @@
         const y = s.sy + (s.ty - s.sy) * p - Math.sin(p * Math.PI) * s.arc;
 
         // Світловий шлейф
-        const prevP = Math.max(0, p - 0.08);
+        const prevP = Math.max(0, p - 0.085);
         const px = s.sx + (s.tx - s.sx) * prevP;
         const py = s.sy + (s.ty - s.sy) * prevP - Math.sin(prevP * Math.PI) * s.arc;
         ctx.beginPath();
@@ -1300,7 +1820,7 @@
         ctx.lineCap = 'round';
         ctx.stroke();
 
-        // Сніжка з об’ємним відблиском
+        // Сніжка з відблиском
         const g = ctx.createRadialGradient(x - s.r * 0.3, y - s.r * 0.3, s.r * 0.15, x, y, s.r);
         g.addColorStop(0, '#ffffff');
         g.addColorStop(0.7, '#e0f2fe');
@@ -1311,16 +1831,19 @@
         ctx.fill();
 
         if (s.t >= 1) {
-          const hitQueen = s.fromTeam === 'santa';
-          spawnBurst(x, y, hitQueen ? '#bae6fd' : '#fef3c7', s.super ? 14 : 7);
-          triggerAnim($(hitQueen ? 'queenRecoil' : 'santaRecoil'), 'hit');
+          const hitQueen = s.targetTeam === 'queen';
+          spawnBurst(x, y, hitQueen ? '#bae6fd' : '#fef3c7', s.super ? 14 : 7, 1);
+          if (phase === 'playing') {
+            stampHitFromStage(s.targetTeam, x, y, s.super);
+            triggerAnim($(hitQueen ? 'queenRecoil' : 'santaRecoil'), 'hit');
+          }
           playSnowThump();
           if (s.super) shakePower = Math.min(10, shakePower + 3.2);
           snowballs.splice(i, 1);
         }
       }
 
-      // Снігові хмари при ударах
+      // Снігові хмари при ударах та закиданні в сугроб
       for (let i = puffs.length - 1; i >= 0; i--) {
         const pf = puffs[i];
         pf.x += pf.vx;
@@ -1350,6 +1873,10 @@
         $('stageOverlay').style.transform = 'translate(-50%, -50%)';
       }
 
+      // Підтягуємо відкладене перемальовування маски снігу
+      syncSnowMask('santa', false);
+      syncSnowMask('queen', false);
+
       requestAnimationFrame(animate);
     }
 
@@ -1361,11 +1888,29 @@
       renderQrs(state.code);
       setPaceUI(state.pace || 'normal');
       setCounts(state.santaCount, state.queenCount);
-      updateHpUI(state.santaHp, state.queenHp, false);
-      setPhaseUI(state.phase || 'lobby');
-      if (state.phase === 'playing') {
-        document.body.classList.add('hide-qr');
-        $('centerBadge').textContent = formatTime(state.elapsedSec);
+
+      if (state.phase === 'lobby') {
+        resetArenaToLobby(state);
+      } else {
+        resetCharacterClasses();
+        resetSnowVisuals();
+        updateHpUI(state.santaHp, state.queenHp, false);
+        setPhaseUI(state.phase || 'lobby');
+        if (state.phase === 'playing') {
+          document.body.classList.add('hide-qr');
+          $('centerBadge').textContent = formatTime(state.elapsedSec);
+        } else if (state.phase === 'finished') {
+          if (state.winner === 'santa') {
+            document.body.classList.add('win-santa');
+            $('santaActor').classList.add('winner');
+            $('queenActor').classList.add('buried');
+          } else if (state.winner === 'queen') {
+            document.body.classList.add('win-queen');
+            $('queenActor').classList.add('winner');
+            $('santaActor').classList.add('buried');
+          }
+          $('centerBadge').textContent = formatTime(state.elapsedSec);
+        }
       }
     });
 
@@ -1374,9 +1919,14 @@
     });
 
     socket.on('snowball:countdown', ({ count }) => {
+      battleGen++;
       clearTimeout(winModalTimer);
       $('winModal').classList.add('hidden');
+      $('resetModal').classList.add('hidden');
+      snowballs.length = 0;
+      puffs.length = 0;
       resetCharacterClasses();
+      resetSnowVisuals();
       updateHpUI(100, 100, false);
       document.body.classList.add('hide-qr');
       setPhaseUI('countdown');
@@ -1394,6 +1944,7 @@
     });
 
     socket.on('snowball:tick', data => {
+      const gen = battleGen;
       setCounts(data.santaCount, data.queenCount);
       updateHpUI(data.santaHp, data.queenHp, true);
       $('centerBadge').textContent = formatTime(data.elapsedSec);
@@ -1403,33 +1954,47 @@
       if (sVis > 0) {
         triggerAnim($('santaRecoil'), 'throw');
         for (let i = 0; i < sVis; i++) {
-          setTimeout(() => phase === 'playing' && spawnSnowball('santa', sVis), i * 16);
+          setTimeout(() => {
+            if (gen === battleGen && phase === 'playing') spawnSnowball('santa', sVis);
+          }, i * 16);
         }
       }
       if (qVis > 0) {
         triggerAnim($('queenRecoil'), 'throw');
         for (let i = 0; i < qVis; i++) {
-          setTimeout(() => phase === 'playing' && spawnSnowball('queen', qVis), i * 16);
+          setTimeout(() => {
+            if (gen === battleGen && phase === 'playing') spawnSnowball('queen', qVis);
+          }, i * 16);
         }
       }
     });
 
     socket.on('snowball:finished', res => {
+      const gen = battleGen;
       setPhaseUI('finished');
       setCounts(res.santaCount, res.queenCount);
       updateHpUI(res.santaHp, res.queenHp, false);
+      syncSnowMask('santa', true);
+      syncSnowMask('queen', true);
       $('centerBadge').textContent = formatTime(res.durationSec);
 
+      const stageRect = $('stageOverlay').getBoundingClientRect();
       if (res.winner === 'santa') {
+        const qCenter = rectToStage(charState.queen.spriteBox.getBoundingClientRect(), stageRect, 0.5, 0.56);
         document.body.classList.add('win-santa');
         $('santaActor').classList.add('winner');
-        $('queenActor').classList.add('ko');
-        spawnBurst(1260, 560, '#bae6fd', 28);
+        $('queenActor').classList.add('buried');
+        shakePower = 11;
+        spawnBurst(qCenter.x, qCenter.y, '#dbeafe', 48, 1.55);
+        spawnBurst(qCenter.x, qCenter.y - 60, '#ffffff', 28, 1.3);
       } else if (res.winner === 'queen') {
+        const sCenter = rectToStage(charState.santa.spriteBox.getBoundingClientRect(), stageRect, 0.5, 0.56);
         document.body.classList.add('win-queen');
         $('queenActor').classList.add('winner');
-        $('santaActor').classList.add('ko');
-        spawnBurst(340, 560, '#fde68a', 28);
+        $('santaActor').classList.add('buried');
+        shakePower = 11;
+        spawnBurst(sCenter.x, sCenter.y, '#fef3c7', 48, 1.55);
+        spawnBurst(sCenter.x, sCenter.y - 60, '#ffffff', 28, 1.3);
       }
 
       playVictoryFanfare();
@@ -1440,6 +2005,7 @@
 
       clearTimeout(winModalTimer);
       winModalTimer = setTimeout(() => {
+        if (gen !== battleGen || phase !== 'finished') return;
         const card = $('winCard');
         card.classList.toggle('win-queen', res.winner === 'queen');
         if (res.winner === 'santa') {
@@ -1458,19 +2024,16 @@
         $('winSantaCount').textContent = res.santaCount;
         $('winQueenCount').textContent = res.queenCount;
         $('winModal').classList.remove('hidden');
-      }, 1100);
+      }, 1150);
     });
 
     socket.on('snowball:backLobby', data => {
-      clearTimeout(winModalTimer);
-      $('winModal').classList.add('hidden');
-      $('countdownOverlay').classList.add('hidden');
-      resetCharacterClasses();
-      snowballs.length = 0;
-      setCounts(data.santaCount, data.queenCount);
-      updateHpUI(100, 100, false);
-      setPhaseUI('lobby');
-      document.body.classList.remove('hide-qr');
+      resetArenaToLobby(data);
+    });
+
+    // Головний фікс: скидання ведучого навіть при події reset
+    socket.on('snowball:reset', data => {
+      resetArenaToLobby({ santaCount: 0, queenCount: 0, ...(data || {}) });
     });
 
     // -------- Кнопки керування --------
@@ -1495,10 +2058,9 @@
     $('resetBtn').onclick = () => $('resetModal').classList.remove('hidden');
     $('resetCancel').onclick = () => $('resetModal').classList.add('hidden');
     $('resetConfirm').onclick = () => {
-      $('resetModal').classList.add('hidden');
-      $('winModal').classList.add('hidden');
+      // Миттєво скидаємо сцену візуально й паралельно скидаємо кімнату на сервері
+      resetArenaToLobby({ santaCount: 0, queenCount: 0 });
       socket.emit('snowball:resetRoom');
-      document.body.classList.remove('hide-qr');
     };
 
     $('rematchBtn').onclick = () => {
@@ -1507,7 +2069,7 @@
       socket.emit('snowball:rematch');
     };
     $('toLobbyBtn').onclick = () => {
-      $('winModal').classList.add('hidden');
+      resetArenaToLobby();
       socket.emit('snowball:backToLobby');
     };
     $('winResetBtn').onclick = () => {
@@ -1527,8 +2089,8 @@
 
     window.addEventListener('resize', setupCanvas);
     setupCanvas();
-    prepareCutout($('santaImg'), '/snowball-santa.png');
-    prepareCutout($('queenImg'), '/snowball-queen.png');
+    prepareCutout('santa', $('santaImg'), '/snowball-santa.png');
+    prepareCutout('queen', $('queenImg'), '/snowball-queen.png');
     requestAnimationFrame(animate);
   </script>
 </body>
