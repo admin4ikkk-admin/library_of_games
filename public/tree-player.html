@@ -3,17 +3,44 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#040d21">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Прикрась ялинку!</title>
   <style>
+    :root { color-scheme: dark; }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    html, body {
+      width: 100%;
+      min-height: 100%;
+      background-color: #040d21;
+      color: #fff;
+      overscroll-behavior: none;
+    }
     body {
       min-height: 100vh;
-      color: #fff;
-      background: radial-gradient(circle at 50% 0%, #102a5c, #040d21 65%, #020617);
-      padding: 16px;
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      min-height: 100dvh;
+      padding:
+        max(16px, env(safe-area-inset-top))
+        max(16px, env(safe-area-inset-right))
+        max(16px, env(safe-area-inset-bottom))
+        max(16px, env(safe-area-inset-left));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .bg-layer {
+      position: fixed;
+      inset: -12vh -12vw;
+      z-index: 0;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 0%, #102a5c, #040d21 65%, #040d21);
     }
     .card {
+      position: relative;
+      z-index: 1;
       width: 100%; max-width: 420px;
       background: rgba(8, 19, 44, 0.88);
       border: 1.5px solid rgba(255, 215, 90, 0.42);
@@ -116,12 +143,15 @@
       min-height: 22px; margin-top: 10px;
       font-size: 0.9rem; font-weight: 700;
       color: #ff7b93;
+      word-break: break-word;
     }
     .msg.ok { color: #69f0ae; }
     .done-wish { font-size: 1.02rem; color: #e2e8f0; margin: 6px 0 14px; min-height: 22px; }
   </style>
 </head>
 <body>
+  <div class="bg-layer"></div>
+
   <section id="uploadCard" class="card">
     <h1>🎄 Прикрась ялинку!</h1>
     <div id="countBadge" class="pill">На ялинці: 0 / 150</div>
@@ -173,7 +203,6 @@
     <div id="doneMsg" class="msg ok"></div>
   </section>
 
-  <canvas id="cropCanvas" class="hidden"></canvas>
   <script src="/socket.io/socket.io.js"></script>
   <script>
     const socket = io();
@@ -182,6 +211,7 @@
     const COLORS = ['#ffd75a', '#ff3b5c', '#2de38b', '#00f3ff', '#e2f1ff', '#ff4fd8'];
     const TOKEN_KEY = 'tree_player_token';
     const NAME_KEY = 'tree_player_name';
+    const MAX_SAFE_DATAURL = 240000;
 
     let playerToken = localStorage.getItem(TOKEN_KEY) || '';
     if (!playerToken) {
@@ -193,12 +223,12 @@
     let currentDataUrl = '';
     let maxOrnaments = 150;
     let joinedCode = '';
+    let uploadTimer = null;
 
     const urlCode = new URLSearchParams(location.search).get('code');
     if (urlCode) $('codeInput').value = urlCode.trim().slice(0, 4);
     $('nameInput').value = localStorage.getItem(NAME_KEY) || '';
 
-    // Кольори кульки
     COLORS.forEach((c, idx) => {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -221,6 +251,13 @@
     function setMsg(text, ok = false) {
       $('statusMsg').textContent = text || '';
       $('statusMsg').classList.toggle('ok', ok);
+    }
+
+    function resetSubmitBtn() {
+      clearTimeout(uploadTimer);
+      uploadTimer = null;
+      $('submitBtn').disabled = false;
+      $('submitBtn').textContent = '✨ Повісити на ялинку';
     }
 
     function updateStats(count, max) {
@@ -280,8 +317,7 @@
         playerToken = savedTok;
         localStorage.setItem(TOKEN_KEY, savedTok);
       }
-      $('submitBtn').disabled = false;
-      $('submitBtn').textContent = '✨ Повісити на ялинку';
+      resetSubmitBtn();
       setMsg('');
       navigator.vibrate?.(35);
       showDone(ornament, replaced ? 'Кульку оновлено!' : 'Успішно додано!');
@@ -306,32 +342,93 @@
     });
 
     socket.on('tree:error', e => {
-      $('submitBtn').disabled = false;
-      $('submitBtn').textContent = '✨ Повісити на ялинку';
+      resetSubmitBtn();
       setMsg(e?.message || 'Сталася помилка.');
     });
 
-    // Обрізка по центру в квадрат 256×256 і стиснення до JPEG (~15–30 КБ)
+    function canvasToBlob(canvas, type, quality) {
+      return new Promise(resolve => {
+        if (!canvas.toBlob) return resolve(null);
+        try {
+          canvas.toBlob(blob => resolve(blob || null), type, quality);
+        } catch {
+          resolve(null);
+        }
+      });
+    }
+
+    function blobToDataUrl(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Не вдалося прочитати стиснене фото.'));
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    async function encodeCanvas(canvas) {
+      const qualities = [0.74, 0.58, 0.44];
+      for (const q of qualities) {
+        try {
+          const url = canvas.toDataURL('image/jpeg', q);
+          if (url && /^data:image\/(jpeg|jpg|webp|png);base64,/i.test(url) && url.length <= MAX_SAFE_DATAURL) {
+            return url;
+          }
+        } catch {}
+      }
+
+      const blob = await canvasToBlob(canvas, 'image/jpeg', 0.65);
+      if (blob) {
+        const url = await blobToDataUrl(blob);
+        if (url && /^data:image\/(jpeg|jpg|webp|png);base64,/i.test(url) && url.length <= MAX_SAFE_DATAURL) {
+          return url;
+        }
+      }
+      return '';
+    }
+
+    // Обрізка по центру в квадрат із адаптивним стисненням (працює навіть при fallback у PNG на iOS Safari)
     function compressSquare(file) {
       return new Promise((resolve, reject) => {
         const url = URL.createObjectURL(file);
         const img = new Image();
-        img.onload = () => {
+        img.onload = async () => {
           try {
-            const side = Math.min(img.width, img.height);
-            const sx = (img.width - side) / 2;
-            const sy = (img.height - side) / 2;
-            const canvas = $('cropCanvas');
-            canvas.width = 256;
-            canvas.height = 256;
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(img, sx, sy, side, side, 0, 0, 256, 256);
+            const iw = img.naturalWidth || img.width;
+            const ih = img.naturalHeight || img.height;
+            if (!iw || !ih) throw new Error('Не вдалося визначити розмір фото.');
 
-            let dataUrl = canvas.toDataURL('image/jpeg', 0.72);
-            if (dataUrl.length > 130000) {
-              dataUrl = canvas.toDataURL('image/jpeg', 0.54);
+            const side = Math.min(iw, ih);
+            const sx = (iw - side) / 2;
+            const sy = (ih - side) / 2;
+
+            const sizes = [256, 200, 160];
+            for (const target of sizes) {
+              const canvas = document.createElement('canvas');
+              canvas.width = target;
+              canvas.height = target;
+              const ctx = canvas.getContext('2d');
+              ctx.fillStyle = '#0d1d40';
+              ctx.fillRect(0, 0, target, target);
+              ctx.drawImage(img, sx, sy, side, side, 0, 0, target, target);
+
+              const dataUrl = await encodeCanvas(canvas);
+              if (dataUrl) return resolve(dataUrl);
             }
-            resolve(dataUrl);
+
+            const fallbackCanvas = document.createElement('canvas');
+            fallbackCanvas.width = 160;
+            fallbackCanvas.height = 160;
+            const fctx = fallbackCanvas.getContext('2d');
+            fctx.fillStyle = '#0d1d40';
+            fctx.fillRect(0, 0, 160, 160);
+            fctx.drawImage(img, sx, sy, side, side, 0, 0, 160, 160);
+            const rawFallback = fallbackCanvas.toDataURL('image/png');
+            if (rawFallback && rawFallback.startsWith('data:image/')) {
+              return resolve(rawFallback);
+            }
+
+            throw new Error('Браузер не зміг стиснути фото. Спробуй інше.');
           } catch (err) {
             reject(err);
           } finally {
@@ -371,12 +468,23 @@
       const wish = $('wishInput').value.trim().slice(0, 45);
       if (code.length !== 4) return setMsg('Введи 4-значний код кімнати.');
       if (!name) return setMsg('Введи свій нік.');
-      if (!currentDataUrl) return setMsg('Спершу обери або зроби фото!');
+      if (!currentDataUrl || !currentDataUrl.startsWith('data:image/')) {
+        return setMsg('Спершу обери або зроби фото!');
+      }
+      if (!socket.connected) {
+        return setMsg('Немає з’єднання із сервером. Зачекай секунду й спробуй ще раз.');
+      }
 
       localStorage.setItem(NAME_KEY, name);
       $('submitBtn').disabled = true;
       $('submitBtn').textContent = 'Відправляю...';
       setMsg('');
+      clearTimeout(uploadTimer);
+      uploadTimer = setTimeout(() => {
+        resetSubmitBtn();
+        setMsg('Сервер не відповів. Перевір інтернет і спробуй ще раз.');
+      }, 12000);
+
       socket.emit('tree:upload', {
         code,
         name,

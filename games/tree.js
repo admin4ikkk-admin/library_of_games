@@ -1,7 +1,7 @@
 const crypto = require('crypto');
 
 const MAX_ORNAMENTS = 150;
-const MAX_DATAURL_LEN = 150000; // ~110 КБ у base64 (із запасом для 256x256 JPEG)
+const MAX_DATAURL_LEN = 350000; // ~260 КБ у base64 (із запасом для 256x256 JPEG/PNG)
 const HOST_GRACE_MS = 10 * 60 * 1000;
 const UPLOAD_COOLDOWN_MS = 1200;
 
@@ -170,9 +170,19 @@ module.exports = function registerTree(io) {
 
       const cleanWish = String(wish || '').trim().replace(/\s+/g, ' ').slice(0, 45);
       const cleanColor = safeColor(color);
-      const raw = String(dataUrl || '');
-      if (!/^data:image\/(jpeg|webp);base64,/.test(raw) || raw.length > MAX_DATAURL_LEN) {
-        return socket.emit('tree:error', { message: 'Некоректне або завелике фото. Спробуй інше.' });
+      const raw = String(dataUrl || '').trim();
+      const mimeMatch = raw.match(/^data:image\/(jpeg|jpg|webp|png);base64,/i);
+
+      if (!mimeMatch) {
+        const prefix = raw.slice(0, 32).replace(/[^a-zA-Z0-9:;/_.,-]/g, '');
+        return socket.emit('tree:error', {
+          message: `Непідтримуваний формат фото (${prefix || 'порожньо'}).`
+        });
+      }
+      if (raw.length > MAX_DATAURL_LEN) {
+        return socket.emit('tree:error', {
+          message: `Фото завелике (${Math.round(raw.length / 1024)} КБ / макс. ${Math.round(MAX_DATAURL_LEN / 1024)} КБ).`
+        });
       }
 
       const token = String(playerToken || '').trim().slice(0, 80) || genToken();
