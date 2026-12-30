@@ -1,9 +1,19 @@
-const TICK_MS = 180;
-const MAX_BATCH = 18;
-const MAX_TAPS_PER_SEC = 28;
+const crypto = require('crypto');
+
+const MAX_HP = 100;
+const HOST_GRACE_MS = 10 * 60 * 1000;
+const TICK_MS = 100;
+const MAX_TAPS_PER_SEC = 22;
+
+// Цільова кількість тапів на одного гравця (для автобалансу команд різного розміру)
+const PACE_TAPS_PER_PLAYER = {
+  short: 110,  // ~20–25 с (зручно для швидкого тесту)
+  normal: 185, // ~35–42 с
+  long: 280    // ~55–65 с
+};
 
 module.exports = function registerSnowball(io) {
-  const rooms = {};
+  const rooms = Object.create(null);
 
   function genCode() {
     let code;
@@ -12,176 +22,451 @@ module.exports = function registerSnowball(io) {
     return code;
   }
 
-  function clearTimers(room) {
-    if (room.timer) { clearInterval(room.timer); room.timer = null; }
-    if (room.tick) { clearInterval(room.tick); room.tick = null; }
-    if (room.cd) { clearInterval(room.cd); room.cd = null; }
+  function genToken() {
+    return crypto.randomBytes(16).toString('hex');
   }
 
-  function recalc(room) {
-    const q = room.teams.queen;
-    const m = room.teams.mykolai;
-    q.playerCount = Object.values(room.players).filter(p => p.teamId === 'queen').length;
-    m.playerCount = Object.values(room.players).filter(p => p.teamId === 'mykolai').length;
-    if (room.scoringMode === 'balanced' && q.playerCount > 0 && m.playerCount > 0) {
-      const minCount = Math.min(q.playerCount, m.playerCount);
-      q.score = +(q.rawTaps * (minCount / q.playerCount)).toFixed(2);
-      m.score = +(m.rawTaps * (minCount / m.playerCount)).toFixed(2);
-    } else {
-      q.score = q.rawTaps;
-      m.score = m.rawTaps;
+  function normalizeTeam(team) {
+    return team === 'queen' ? 'queen' : 'santa';
+  }
+
+  function normalizePace(pace) {
+    return PACE_TAPS_PER_PLAYER[pace] ? pace : 'normal';
+  }
+
+  function getCounts(room) {
+    let santaCount = 0;
+    let queenCount = 0;
+    for (const p of room.players.values()) {
+      if (!p.connected) continue;
+      if (p.team === 'queen') queenCount++;
+      else santaCount++;
+    }
+    return { santaCount, queenCount };
+  }
+
+  function clearTimers(room) {
+    if (room.countdownTimer) {
+      clearInterval(room.countdownTimer);
+      room.countdownTimer = null;
+    }
+    if (room.tickTimer) {
+      clearInterval(room.tickTimer);
+      room.tickTimer = null;
     }
   }
 
-  function publicTeams(room) {
-    recalc(room);
-    return { queen: { ...room.teams.queen }, mykolai: { ...room.teams.mykolai } };
+  function cleanupRoom(code) {
+    const room = rooms[code];
+    if (!room) return;
+    clearTimers(room);
+    if (room.cleanupTimer) clearTimeout(room.cleanupTimer);
+    if (room.countsTimer) clearTimeout(room.countsTimer);
+    delete rooms[code];
   }
 
-  function finish(code) {
-    const room = rooms[code];
-    if (!room || room.state === 'finished') return;
+  function scheduleCounts(room) {
+    if (room.countsTimer) return;
+    room.countsTimer = setTimeout(() => {
+      room.countsTimer = null;
+      if (!rooms[room.code]) return;
+      io.to(room.code).emit('snowball:counts', getCounts(room));
+    }, 150);
+  }
+
+  function resetBattleStats(room) {
+    room.santaHp = MAX_HP;
+    room.queenHp = MAX_HP;
+    room.santaThrows = 0;
+    room.queenThrows = 0;
+    room.santaDelta = 0;
+    room.queenDelta = 0;
+    room.startedAt = 0;
+    room.finishedAt = 0;
+    room.winner = null;
+    room.tickCount = 0;
+    for (const p of room.players.values()) {
+      p.throws = 0;
+      p.windowStart = 0;
+      p.windowCount = 0;
+    }
+  }
+
+  function emitHostState(socket, room) {
+    const { santaCount, queenCount } = getCounts(room);
+    const elapsedSec = room.startedAt
+      ? Math.max(0, Math.round(((room.finishedAt || Date.now()) - room.startedAt) / 1000))
+      : 0;
+    socket.emit('snowball:roomState', {
+      code: room.code,
+      hostToken: room.hostToken,
+      phase: room.phase,
+      pace: room.pace,
+      santaHp: Math.max(0, room.santaHp),
+      queenHp: Math.max(0, room.queenHp),
+      santaCount,
+      queenCount,
+      santaThrows: room.santaThrows,
+      queenThrows: room.queenThrows,
+      elapsedSec,
+      winner: room.winner
+    });
+  }
+
+  function finishBattle(room) {
     clearTimers(room);
-    room.state = 'finished';
-    const teams = publicTeams(room);
-    const winnerId = teams.queen.score > teams.mykolai.score ? 'queen'
-      : teams.mykolai.score > teams.queen.score ? 'mykolai' : 'draw';
-    const leaders = Object.values(room.players)
-      .sort((a, b) => b.taps - a.taps)
-      .slice(0, 5)
-      .map(p => ({ name: p.name, teamId: p.teamId, taps: p.taps }));
-    io.to(code).emit('snowball:finished', { winnerId, scoringMode: room.scoringMode, teams, leaders });
+    room.phase = 'finished';
+    room.finishedAt = Date.now();
+    const durationSec = room.startedAt
+      ? Math.max(1, Math.round((room.finishedAt - room.startedAt) / 1000))
+      : 1;
+
+    if (room.santaHp > room.queenHp) room.winner = 'santa';
+    else if (room.queenHp > room.santaHp) room.winner = 'queen';
+    else if (room.santaThrows > room.queenThrows) room.winner = 'santa';
+    else if (room.queenThrows > room.santaThrows) room.winner = 'queen';
+    else room.winner = 'draw';
+
+    const { santaCount, queenCount } = getCounts(room);
+    io.to(room.code).emit('snowball:finished', {
+      winner: room.winner,
+      santaHp: Math.max(0, room.santaHp),
+      queenHp: Math.max(0, room.queenHp),
+      santaThrows: room.santaThrows,
+      queenThrows: room.queenThrows,
+      santaCount,
+      queenCount,
+      durationSec
+    });
+  }
+
+  function startBattleLoop(room) {
+    clearTimers(room);
+    room.phase = 'playing';
+    room.startedAt = Date.now();
+    room.finishedAt = 0;
+    room.tickCount = 0;
+
+    const { santaCount, queenCount } = getCounts(room);
+    io.to(room.code).emit('snowball:started', {
+      pace: room.pace,
+      santaCount,
+      queenCount
+    });
+
+    room.tickTimer = setInterval(() => {
+      if (!rooms[room.code] || room.phase !== 'playing') {
+        clearTimers(room);
+        return;
+      }
+
+      room.tickCount++;
+      const counts = getCounts(room);
+      const elapsedSec = Math.max(0, Math.floor((Date.now() - room.startedAt) / 1000));
+      const sDelta = room.santaDelta;
+      const qDelta = room.queenDelta;
+      room.santaDelta = 0;
+      room.queenDelta = 0;
+
+      if (room.hostId) {
+        io.to(room.hostId).emit('snowball:tick', {
+          santaHp: Math.max(0, room.santaHp),
+          queenHp: Math.max(0, room.queenHp),
+          santaDelta: sDelta,
+          queenDelta: qDelta,
+          santaThrows: room.santaThrows,
+          queenThrows: room.queenThrows,
+          elapsedSec,
+          santaCount: counts.santaCount,
+          queenCount: counts.queenCount
+        });
+      }
+
+      if (room.santaHp <= 0 || room.queenHp <= 0) {
+        finishBattle(room);
+        return;
+      }
+
+      // Легкі оновлення HP на телефони (раз на 300 мс)
+      if (room.tickCount % 3 === 0) {
+        io.to(room.code).emit('snowball:hp', {
+          santaHp: Math.max(0, room.santaHp),
+          queenHp: Math.max(0, room.queenHp),
+          santaCount: counts.santaCount,
+          queenCount: counts.queenCount
+        });
+      }
+    }, TICK_MS);
+  }
+
+  function startCountdown(room) {
+    clearTimers(room);
+    resetBattleStats(room);
+    room.phase = 'countdown';
+
+    let count = 3;
+    io.to(room.code).emit('snowball:countdown', { count });
+
+    room.countdownTimer = setInterval(() => {
+      if (!rooms[room.code] || room.phase !== 'countdown') {
+        clearTimers(room);
+        return;
+      }
+      count--;
+      if (count > 0) {
+        io.to(room.code).emit('snowball:countdown', { count });
+      } else {
+        startBattleLoop(room);
+      }
+    }, 1000);
   }
 
   io.on('connection', (socket) => {
-    socket.on('snowball:createRoom', ({ duration = 45, scoringMode = 'balanced' } = {}) => {
+    socket.on('snowball:createRoom', ({ pace } = {}) => {
       if (!socket.data.authenticated) {
         return socket.emit('snowball:error', { message: 'Потрібна авторизація ведучого.' });
       }
+
+      if (socket.data.snowballRole === 'host' && socket.data.snowballCode) {
+        cleanupRoom(socket.data.snowballCode);
+      }
+
       const code = genCode();
-      const safeDur = [30, 45, 60, 90].includes(Number(duration)) ? Number(duration) : 45;
-      const safeMode = scoringMode === 'raw' ? 'raw' : 'balanced';
-      rooms[code] = {
-        code, hostId: socket.id, state: 'lobby', duration: safeDur, timeLeft: safeDur, scoringMode: safeMode,
-        teams: {
-          queen: { id: 'queen', name: 'Снігова королева', color: '#38bdf8', rawTaps: 0, score: 0, playerCount: 0 },
-          mykolai: { id: 'mykolai', name: 'Миколайчик', color: '#ef4444', rawTaps: 0, score: 0, playerCount: 0 }
-        },
-        players: {}, pendingThrows: { queen: 0, mykolai: 0 }, timer: null, tick: null, cd: null
+      const room = {
+        code,
+        hostId: socket.id,
+        hostToken: genToken(),
+        phase: 'lobby',
+        pace: normalizePace(pace),
+        players: new Map(),
+        santaHp: MAX_HP,
+        queenHp: MAX_HP,
+        santaThrows: 0,
+        queenThrows: 0,
+        santaDelta: 0,
+        queenDelta: 0,
+        startedAt: 0,
+        finishedAt: 0,
+        winner: null,
+        tickCount: 0,
+        countdownTimer: null,
+        tickTimer: null,
+        cleanupTimer: null,
+        countsTimer: null
       };
+
+      rooms[code] = room;
       socket.join(code);
-      socket.data.sbRole = 'host';
-      socket.data.sbCode = code;
-      socket.emit('snowball:roomCreated', { code, duration: safeDur, scoringMode: safeMode, teams: publicTeams(rooms[code]) });
+      socket.data.snowballRole = 'host';
+      socket.data.snowballCode = code;
+      emitHostState(socket, room);
     });
 
-    socket.on('snowball:join', ({ code, name, teamId } = {}) => {
+    socket.on('snowball:resumeHost', ({ code, hostToken } = {}) => {
+      if (!socket.data.authenticated) {
+        return socket.emit('snowball:error', { message: 'Потрібна авторизація ведучого.' });
+      }
       const roomCode = String(code || '').trim();
       const room = rooms[roomCode];
-      const cleanName = String(name || '').trim().slice(0, 16);
-      if (!room) return socket.emit('snowball:error', { message: 'Кімнату не знайдено.' });
-      if (!cleanName) return socket.emit('snowball:error', { message: 'Введи ім’я.' });
-
-      let tid = teamId === 'queen' || teamId === 'mykolai' ? teamId : null;
-      if (!tid && teamId === 'auto') {
-        const t = publicTeams(room);
-        tid = t.queen.playerCount <= t.mykolai.playerCount ? 'queen' : 'mykolai';
+      if (!room || !hostToken || room.hostToken !== String(hostToken)) {
+        return socket.emit('snowball:resumeFailed');
       }
-      if (!tid) return socket.emit('snowball:pickTeam', { code: roomCode, name: cleanName, teams: publicTeams(room) });
-
-      room.players[socket.id] = { id: socket.id, name: cleanName, teamId: tid, taps: 0 };
+      if (room.cleanupTimer) {
+        clearTimeout(room.cleanupTimer);
+        room.cleanupTimer = null;
+      }
+      room.hostId = socket.id;
       socket.join(roomCode);
-      socket.data.sbRole = 'player';
-      socket.data.sbCode = roomCode;
-      const teams = publicTeams(room);
-      socket.emit('snowball:joined', { code: roomCode, player: room.players[socket.id], state: room.state, teams, scoringMode: room.scoringMode, timeLeft: room.timeLeft });
-      io.to(room.hostId).emit('snowball:playersUpdated', { teams, players: Object.values(room.players) });
+      socket.data.snowballRole = 'host';
+      socket.data.snowballCode = roomCode;
+      emitHostState(socket, room);
     });
 
-    socket.on('snowball:start', () => {
-      const room = rooms[socket.data.sbCode];
-      if (socket.data.sbRole !== 'host' || !room || room.state !== 'lobby') return;
-      if (Object.keys(room.players).length === 0) return;
+    socket.on('snowball:setPace', ({ pace } = {}) => {
+      const room = rooms[socket.data.snowballCode];
+      if (socket.data.snowballRole !== 'host' || !room) return;
+      if (room.phase === 'playing' || room.phase === 'countdown') return;
+      room.pace = normalizePace(pace);
+    });
 
+    socket.on('snowball:startGame', ({ pace } = {}) => {
+      const room = rooms[socket.data.snowballCode];
+      if (socket.data.snowballRole !== 'host' || !room) return;
+      if (room.phase === 'countdown' || room.phase === 'playing') return;
+      if (pace) room.pace = normalizePace(pace);
+      startCountdown(room);
+    });
+
+    socket.on('snowball:rematch', () => {
+      const room = rooms[socket.data.snowballCode];
+      if (socket.data.snowballRole !== 'host' || !room) return;
+      if (room.phase === 'countdown' || room.phase === 'playing') return;
+      startCountdown(room);
+    });
+
+    socket.on('snowball:backToLobby', () => {
+      const room = rooms[socket.data.snowballCode];
+      if (socket.data.snowballRole !== 'host' || !room) return;
       clearTimers(room);
-      room.teams.queen.rawTaps = 0; room.teams.mykolai.rawTaps = 0;
-      room.pendingThrows = { queen: 0, mykolai: 0 };
-      Object.values(room.players).forEach(p => { p.taps = 0; });
-      room.timeLeft = room.duration;
-      room.state = 'countdown';
-
-      let count = 3;
-      io.to(room.code).emit('snowball:countdown', { count });
-      room.cd = setInterval(() => {
-        count -= 1;
-        if (count > 0) {
-          io.to(room.code).emit('snowball:countdown', { count });
-          return;
-        }
-        clearInterval(room.cd); room.cd = null;
-        if (!rooms[room.code]) return;
-        room.state = 'playing';
-        io.to(room.code).emit('snowball:started', { duration: room.duration, teams: publicTeams(room) });
-
-        room.timer = setInterval(() => {
-          room.timeLeft -= 1;
-          io.to(room.code).emit('snowball:timer', { timeLeft: Math.max(0, room.timeLeft) });
-          if (room.timeLeft <= 0) finish(room.code);
-        }, 1000);
-
-        room.tick = setInterval(() => {
-          if (!rooms[room.code] || room.state !== 'playing') return;
-          const burst = { ...room.pendingThrows };
-          room.pendingThrows.queen = 0;
-          room.pendingThrows.mykolai = 0;
-          io.to(room.code).emit('snowball:tick', { teams: publicTeams(room), burst });
-        }, TICK_MS);
-      }, 1000);
+      room.phase = 'lobby';
+      resetBattleStats(room);
+      const { santaCount, queenCount } = getCounts(room);
+      io.to(room.code).emit('snowball:backLobby', {
+        phase: 'lobby',
+        santaHp: MAX_HP,
+        queenHp: MAX_HP,
+        santaCount,
+        queenCount
+      });
     });
 
-    socket.on('snowball:tapBatch', ({ count } = {}) => {
-      const room = rooms[socket.data.sbCode];
-      const player = room && room.players[socket.id];
-      if (!room || !player || room.state !== 'playing') return;
-      const now = Date.now();
-      if (!socket.data.sbWin || now - socket.data.sbWin.start >= 1000) {
-        socket.data.sbWin = { start: now, total: 0 };
+    socket.on('snowball:resetRoom', () => {
+      const room = rooms[socket.data.snowballCode];
+      if (socket.data.snowballRole !== 'host' || !room) return;
+      clearTimers(room);
+      room.phase = 'lobby';
+      room.players.clear();
+      resetBattleStats(room);
+      io.to(room.code).emit('snowball:reset', {
+        message: 'Команди очищено — обери сторону знову!'
+      });
+      io.to(room.code).emit('snowball:counts', { santaCount: 0, queenCount: 0 });
+    });
+
+    socket.on('snowball:join', ({ code, team, playerToken } = {}) => {
+      const roomCode = String(code || '').trim();
+      const room = rooms[roomCode];
+      if (!room) {
+        return socket.emit('snowball:error', {
+          message: 'Кімнату не знайдено. Перевір код або відскануй QR заново.'
+        });
       }
-      const n = Math.max(1, Math.min(MAX_BATCH, Math.round(Number(count) || 0)));
-      const allowed = Math.max(0, MAX_TAPS_PER_SEC - socket.data.sbWin.total);
-      const safe = Math.min(n, allowed);
-      if (!safe) return;
-      socket.data.sbWin.total += safe;
-      player.taps += safe;
-      room.teams[player.teamId].rawTaps += safe;
-      room.pendingThrows[player.teamId] += safe;
+
+      const token = String(playerToken || '').trim().slice(0, 80) || genToken();
+      let player = room.players.get(token);
+
+      if (player) {
+        player.socketId = socket.id;
+        player.connected = true;
+        // У лобі або після фіналу дозволяємо зміну команди перескануванням іншого QR
+        if ((room.phase === 'lobby' || room.phase === 'finished') && (team === 'santa' || team === 'queen')) {
+          player.team = team;
+        }
+      } else {
+        player = {
+          token,
+          socketId: socket.id,
+          team: normalizeTeam(team),
+          connected: true,
+          throws: 0,
+          windowStart: 0,
+          windowCount: 0
+        };
+        room.players.set(token, player);
+      }
+
+      socket.join(roomCode);
+      socket.data.snowballRole = 'player';
+      socket.data.snowballCode = roomCode;
+      socket.data.snowballToken = token;
+
+      const { santaCount, queenCount } = getCounts(room);
+      socket.emit('snowball:joined', {
+        code: room.code,
+        playerToken: token,
+        team: player.team,
+        phase: room.phase,
+        santaHp: Math.max(0, room.santaHp),
+        queenHp: Math.max(0, room.queenHp),
+        santaCount,
+        queenCount,
+        myThrows: player.throws,
+        winner: room.winner
+      });
+
+      scheduleCounts(room);
     });
 
-    socket.on('snowball:reset', () => {
-      const room = rooms[socket.data.sbCode];
-      if (socket.data.sbRole !== 'host' || !room) return;
-      clearTimers(room);
-      room.state = 'lobby';
-      room.timeLeft = room.duration;
-      room.teams.queen.rawTaps = 0; room.teams.mykolai.rawTaps = 0;
-      room.pendingThrows = { queen: 0, mykolai: 0 };
-      Object.values(room.players).forEach(p => { p.taps = 0; });
-      const teams = publicTeams(room);
-      io.to(room.code).emit('snowball:reset', { teams });
-      io.to(room.hostId).emit('snowball:playersUpdated', { teams, players: Object.values(room.players) });
+    socket.on('snowball:switchTeam', ({ team } = {}) => {
+      const room = rooms[socket.data.snowballCode];
+      const token = socket.data.snowballToken;
+      if (!room || !token) return;
+      if (room.phase !== 'lobby' && room.phase !== 'finished') {
+        return socket.emit('snowball:error', {
+          message: 'Змінити команду можна до старту або після завершення бою.'
+        });
+      }
+      const player = room.players.get(token);
+      if (!player) return;
+      player.team = team === 'queen' || team === 'santa'
+        ? team
+        : (player.team === 'santa' ? 'queen' : 'santa');
+
+      const counts = getCounts(room);
+      socket.emit('snowball:teamSwitched', {
+        team: player.team,
+        santaCount: counts.santaCount,
+        queenCount: counts.queenCount
+      });
+      scheduleCounts(room);
+    });
+
+    socket.on('snowball:throwBatch', ({ count } = {}) => {
+      const room = rooms[socket.data.snowballCode];
+      const token = socket.data.snowballToken;
+      if (!room || !token || room.phase !== 'playing') return;
+
+      const player = room.players.get(token);
+      if (!player) return;
+      player.connected = true;
+
+      const rawCount = Math.min(12, Math.max(0, Math.floor(Number(count) || 0)));
+      if (!rawCount) return;
+
+      const now = Date.now();
+      if (!player.windowStart || now - player.windowStart >= 1000) {
+        player.windowStart = now;
+        player.windowCount = 0;
+      }
+
+      const allowance = Math.max(0, MAX_TAPS_PER_SEC - player.windowCount);
+      const accepted = Math.min(rawCount, allowance);
+      if (!accepted) return;
+
+      player.windowCount += accepted;
+      player.throws += accepted;
+
+      const { santaCount, queenCount } = getCounts(room);
+      const targetPerPlayer = PACE_TAPS_PER_PLAYER[room.pace] || PACE_TAPS_PER_PLAYER.normal;
+
+      if (player.team === 'santa') {
+        const dmg = (accepted * MAX_HP) / (targetPerPlayer * Math.max(1, santaCount));
+        room.queenHp -= dmg;
+        room.santaThrows += accepted;
+        room.santaDelta += accepted;
+      } else {
+        const dmg = (accepted * MAX_HP) / (targetPerPlayer * Math.max(1, queenCount));
+        room.santaHp -= dmg;
+        room.queenThrows += accepted;
+        room.queenDelta += accepted;
+      }
     });
 
     socket.on('disconnect', () => {
-      const code = socket.data.sbCode;
-      const room = code ? rooms[code] : null;
+      const code = socket.data.snowballCode;
+      if (!code) return;
+      const room = rooms[code];
       if (!room) return;
-      if (socket.data.sbRole === 'host') {
-        clearTimers(room);
-        io.to(code).emit('snowball:error', { message: 'Ведучий завершив кімнату.' });
-        delete rooms[code];
-      } else if (room.players[socket.id]) {
-        delete room.players[socket.id];
-        io.to(room.hostId).emit('snowball:playersUpdated', { teams: publicTeams(room), players: Object.values(room.players) });
+
+      if (socket.data.snowballRole === 'host' && room.hostId === socket.id) {
+        room.hostId = null;
+        room.cleanupTimer = setTimeout(() => cleanupRoom(room.code), HOST_GRACE_MS);
+      } else if (socket.data.snowballRole === 'player' && socket.data.snowballToken) {
+        const player = room.players.get(socket.data.snowballToken);
+        if (player && player.socketId === socket.id) {
+          player.connected = false;
+          scheduleCounts(room);
+        }
       }
     });
   });
