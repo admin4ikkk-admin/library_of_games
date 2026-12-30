@@ -207,7 +207,7 @@
   <div class="card" id="joinBox">
     <h2>Вхід у гонку</h2>
     <input id="roomCode" placeholder="Код кімнати (4 цифри)" maxlength="4" inputmode="numeric" autocomplete="off" />
-    <input id="playerName" placeholder="Твій нік" maxlength="16" autocomplete="off" />
+    <input id="playerName" placeholder="Твій нік (до 10 символів)" maxlength="10" autocomplete="off" />
     <div id="soloOptions">
       <div class="choice-title">Обери машинку</div>
       <div id="carChoices" class="choice-grid cars-grid"></div>
@@ -349,7 +349,7 @@
     joinBtn.onclick = () => {
       document.getElementById('error').textContent = '';
       const roomCode = roomCodeInput.value.trim();
-      const name = document.getElementById('playerName').value.trim();
+      const name = document.getElementById('playerName').value.trim().slice(0, 10);
       if (!/^\d{4}$/.test(roomCode)) {
         document.getElementById('error').textContent = 'Введи 4-значний код кімнати.';
         roomCodeInput.focus();

@@ -318,12 +318,12 @@
       position: relative; z-index: 2;
     }
     .lane-name {
-      display: flex; align-items: center; gap: 10px;
-      width: 235px; flex-shrink: 0;
-      font-weight: 900; font-size: 1.3rem;
+      display: flex; align-items: center;
+      /* Фіксована ширина під найдовший нік (10 символів) */
+      width: 195px; flex-shrink: 0;
+      font-weight: 900; font-size: 1.25rem;
       text-shadow: 0 0 10px rgba(0, 243, 255, 0.35);
     }
-    .lane-name-icon { font-size: 1.5rem; flex-shrink: 0; }
     .lane-name-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .lane-road {
       flex: 1; height: 34px;
@@ -331,19 +331,20 @@
       border-radius: 999px;
       overflow: visible;
       position: relative;
-      margin-right: 18px;
+      /* Місце під чистий зазор (12px) + фініш (10px) + повітря перед % */
+      margin-right: 30px;
     }
-    /* Безшовна фінішна лінія строго на краю дороги — ніколи не налізає на відсоток */
+    /* Фініш стоїть на 12px (~3–4 мм) правіше за край доріжки */
     .lane-road::after {
       content: '';
       position: absolute;
-      right: -5px;
+      right: -22px;
       top: -7px;
       bottom: -7px;
       width: 10px;
       background: repeating-linear-gradient(0deg, #fff 0px, #fff 10px, #020024 10px, #020024 20px);
       border-radius: 3px;
-      opacity: 0.9;
+      opacity: 0.92;
       pointer-events: none;
       z-index: 1;
     }
@@ -354,39 +355,55 @@
     }
     .lane-fill .car-marker {
       position: absolute;
-      right: -18px;
+      right: -24px;
       top: 50%;
       transform: translateY(-50%);
-      width: 36px;
-      height: 36px;
-      display: grid;
-      place-items: center;
-      font-size: 1.65rem;
-      filter: drop-shadow(0 2px 5px rgba(0,0,0,.7));
+      width: 48px;
+      height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      font-size: 2.3rem;
+      filter: drop-shadow(0 2px 6px rgba(0,0,0,.72));
       z-index: 4;
+      pointer-events: none;
     }
+    /* Віддзеркалюємо машинки носом до фінішу + зберігаємо центрування по висоті */
+    .lane-fill .car-marker.is-car {
+      top: calc(50% - 0.10em);
+      transform: translateY(-50%) scaleX(-1);
+    }
+    .lane-fill .car-marker.is-f1 {
+      top: calc(50% - 0.18em);
+      transform: translateY(-50%) scaleX(-1);
+    }
+
     .lane-pct {
       width: 72px; flex-shrink: 0;
       text-align: right; font-weight: 900; font-size: 1.25rem;
       color: #00f3ff; text-shadow: 0 0 10px rgba(0, 243, 255, 0.45);
     }
 
+    /* У командному режимі назви команд можуть бути до 20 символів */
+    #lanesContainer.lanes-team .lane-name { width: 235px; }
+
     /* Масштабування для фіналу / малої кількості доріжок (до 6) */
-    #lanesContainer.lanes-few { gap: 20px; }
-    #lanesContainer.lanes-few .lane-name { width: 280px; font-size: 1.7rem; }
-    #lanesContainer.lanes-few .lane-name-icon { font-size: 1.95rem; }
+    #lanesContainer.lanes-few { gap: 22px; }
+    #lanesContainer.lanes-few .lane-name { width: 245px; font-size: 1.6rem; }
+    #lanesContainer.lanes-few.lanes-team .lane-name { width: 280px; }
     #lanesContainer.lanes-few .lane-road { height: 48px; }
     #lanesContainer.lanes-few .lane-road::after { top: -10px; bottom: -10px; }
-    #lanesContainer.lanes-few .car-marker { width: 46px; height: 46px; right: -23px; font-size: 2.2rem; }
+    #lanesContainer.lanes-few .car-marker { width: 62px; height: 62px; right: -31px; font-size: 3.15rem; }
     #lanesContainer.lanes-few .lane-pct { width: 82px; font-size: 1.55rem; }
 
     /* Компактний режим, якщо одночасно > 20 доріжок */
     #lanesContainer.lanes-many { gap: 10px; }
-    #lanesContainer.lanes-many .lane-name { width: 205px; font-size: 1.05rem; }
-    #lanesContainer.lanes-many .lane-name-icon { font-size: 1.2rem; }
+    #lanesContainer.lanes-many .lane-name { width: 165px; font-size: 1.05rem; }
+    #lanesContainer.lanes-many.lanes-team .lane-name { width: 205px; }
     #lanesContainer.lanes-many .lane-road { height: 26px; }
     #lanesContainer.lanes-many .lane-road::after { top: -5px; bottom: -5px; }
-    #lanesContainer.lanes-many .car-marker { width: 30px; height: 30px; right: -15px; font-size: 1.35rem; }
+    #lanesContainer.lanes-many .car-marker { width: 36px; height: 36px; right: -18px; font-size: 1.75rem; }
     #lanesContainer.lanes-many .lane-pct { width: 64px; font-size: 1.05rem; }
 
     /* П'єдестал */
@@ -1033,18 +1050,26 @@
     function renderLanes(items) {
       const container = document.getElementById('lanesContainer');
       const count = items.length;
-      container.className = count <= 6 ? 'lanes-few' : count > 20 ? 'lanes-many' : '';
+      const classes = [];
+      if (count <= 6) classes.push('lanes-few');
+      else if (count > 20) classes.push('lanes-many');
+      if (currentMode === 'team') classes.push('lanes-team');
+      container.className = classes.join(' ');
+
       container.innerHTML = items.map(p => {
         const pct = Math.min(100, Math.round(Number(p.progress) || 0));
+        const markerClass = String(p.icon || '').includes('🏎')
+          ? 'car-marker is-f1'
+          : (currentMode !== 'team' ? 'car-marker is-car' : 'car-marker');
+
         return `
           <div class="lane">
             <div class="lane-name">
-              <span class="lane-name-icon">${p.icon}</span>
               <span class="lane-name-text">${escapeHtml(p.name)}</span>
             </div>
             <div class="lane-road">
               <div class="lane-fill" id="rf-${escapeHtml(p.id)}" style="width:${Math.min(100, Number(p.progress) || 0)}%; background:linear-gradient(90deg, ${escapeHtml(p.color)}99, ${escapeHtml(p.color)}); box-shadow:0 0 14px ${escapeHtml(p.color)}">
-                <span class="car-marker">${p.icon}</span>
+                <span class="${markerClass}">${p.icon}</span>
               </div>
             </div>
             <div class="lane-pct" id="rp-${escapeHtml(p.id)}">${pct}%</div>

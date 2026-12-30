@@ -581,7 +581,7 @@ io.on('connection', (socket) => {
 
   socket.on('player:joinRoom', ({ roomCode, name, teamId, car = '🏎️', flagColor = '#00e5ff', playerToken } = {}) => {
     const code = (roomCode || '').trim();
-    const playerName = (name || '').trim().slice(0, 16);
+    const playerName = (name || '').trim().slice(0, 10);
     const allowedCars = ['🏎️', '🚗', '🚙', '🛻', '🏍️', '🚕', '🚓', '🚜', '🚚', '🚌'];
     const allowedColors = ['#00e5ff', '#ff1493', '#39ff14', '#ffd600', '#7c3cff', '#ff5e00', '#245eff', '#ff1744', '#ffffff', '#00a86b', '#f500ff', '#00bfa5'];
     const selectedCar = allowedCars.includes(car) ? car : '🏎️';
